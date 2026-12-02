@@ -8,10 +8,17 @@
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; padding: 20px; background: #f0f2f5; margin: 0; height: 100vh; box-sizing: border-box; gap: 15px;}
         
         /* 頂部全域控制列 (搜尋 + 同步按鈕) */
-        .top-bar { display: flex; gap: 15px; width: 100%; background: white; padding: 12px 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); box-sizing: border-box; flex-shrink: 0; align-items: center;}
-        .search-wrapper { position: relative; flex-grow: 1; }
+        .top-bar { display: flex; gap: 15px; width: 100%; background: white; padding: 12px 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); box-sizing: border-box; flex-shrink: 0; align-items: center; flex-wrap: wrap;}
+        .search-wrapper { position: relative; flex-grow: 1; min-width: 220px; }
         .search-input { width: 100%; padding: 10px 15px; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 15px; box-sizing: border-box; outline: none; }
         .search-input:focus { border-color: #0066cc; box-shadow: 0 0 0 3px rgba(0,102,204,0.1); }
+
+        .auth-sync-box { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+        .sync-badge { font-size: 12px; color: #4a5568; background: #edf2f7; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
+        .btn-auth { background: #1a73e8; color: white; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-auth:hover { background: #1557b0; }
+        .btn-logout { background: #e2e8f0; color: #2d3748; border: 1px solid #cbd5e0; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-logout:hover { background: #cbd5e0; }
         
         .sync-controls { display: flex; gap: 8px; flex-shrink: 0; }
         .btn-sync { background: #4a5568; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 5px;}
@@ -28,7 +35,7 @@
         .badge-nb { background: #10b981; }
 
         /* 主程式雙欄佈局 */
-        .app-container { display: flex; flex-grow: 1; gap: 20px; overflow: hidden; width: 100%; height: calc(100% - 65px); }
+        .app-container { display: flex; flex-grow: 1; gap: 20px; overflow: hidden; width: 100%; height: calc(100% - 70px); }
         .panel { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); overflow-y: auto; height: 100%; box-sizing: border-box;}
         .calendar-panel { width: 60%; display: flex; flex-direction: column; }
         .right-panel { width: 40%; background: #fafafa; display: flex; flex-direction: column; overflow: hidden;}
@@ -83,6 +90,9 @@
         button.primary-btn:hover { background: #0052a3; }
         button.secondary-btn { background: #e2e8f0; color: #4a5568; border: 1px solid #cbd5e0; padding: 8px; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: bold;}
         button.secondary-btn:hover { background: #edf2f7; }
+        .btn-outline { background: white; border: 1px solid #cbd5e0; color: #2d3748; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .editor-actions { display: flex; gap: 10px; margin-top: 8px; }
+        .board-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
         
         /* 便利貼卡片樣式 */
         .note { background: #fff59d; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 2px 2px 8px rgba(0,0,0,0.1); position: relative; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;}
@@ -101,6 +111,10 @@
         /* 會議筆記與錄音 */
         .notebook-item { background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 10px; cursor: pointer;}
         .notebook-item:hover { border-color: #0066cc; }
+        .nb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .nb-title { font-weight: bold; color: #2d3748; }
+        .nb-date { font-size: 12px; color: #718096; margin-bottom: 4px; }
+        .nb-preview { font-size: 13px; color: #4a5568; }
         .editor-view { display: none; flex-direction: column; gap: 12px; height: 100%;}
         .recorder-box { background: #edf2f7; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e0; display: flex; flex-direction: column; gap: 8px;}
         .recorder-btns { display: flex; gap: 8px; }
@@ -126,6 +140,7 @@
         @media (max-width: 1024px) {
             body { height: auto; overflow-y: auto; padding: 10px; gap: 10px;}
             .top-bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px; }
+            .auth-sync-box { justify-content: space-between; }
             .sync-controls { justify-content: space-between; }
             .sync-controls button { flex: 1; justify-content: center; }
             .app-container { flex-direction: column; height: auto; overflow: visible; gap: 15px; }
@@ -144,6 +159,12 @@
         <div class="search-wrapper">
             <input type="text" id="globalSearchInput" class="search-input" placeholder="🔍 輸入關鍵字，一鍵搜穿行事曆、便利貼、會議筆記本..." oninput="performGlobalSearch()">
             <div id="searchResultsPanel" class="search-results-box"></div>
+        </div>
+
+        <div class="auth-sync-box">
+            <span id="syncStatusBadge" class="sync-badge">☁️ 尚未登入（本機模式）</span>
+            <button id="btnGoogleLogin" class="btn-auth" onclick="loginWithGoogle()">Google 登入同步</button>
+            <button id="btnGoogleLogout" class="btn-logout" onclick="logoutGoogle()" style="display:none;">登出</button>
         </div>
         
         <div class="sync-controls">
@@ -273,17 +294,180 @@
 
     <div class="notification-container" id="notificationContainer"></div>
 
-    <script>
-        let calendarTasks = JSON.parse(localStorage.getItem('myCalendarTasks')) || [];
-        let notes = JSON.parse(localStorage.getItem('myStickyNotes')) || [];
-        let meetingNotes = JSON.parse(localStorage.getItem('myMeetingNotes')) || [];
-        
-        calendarTasks.forEach(t => { 
-            if(!t.id) t.id = 'task-' + Math.random() + Date.now(); 
-            if(!t.startDate) t.startDate = t.date;
-            if(!t.endDate) t.endDate = t.date;
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyChua6Tudk8LIckZ7mn03RXnAT83BanzTY",
+            authDomain: "kent-workspace.firebaseapp.com",
+            databaseURL: "https://kent-workspace-default-rtdb.firebaseio.com",
+            projectId: "kent-workspace",
+            storageBucket: "kent-workspace.firebasestorage.app",
+            messagingSenderId: "309441104197",
+            appId: "1:309441104197:web:a386212205c7b14a69d62c",
+            measurementId: "G-G5DBDE2989"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+        const googleProvider = new GoogleAuthProvider();
+
+        let currentUser = null;
+        let unsubscribeCloud = null;
+        let isApplyingRemoteData = false;
+
+        function setSyncBadge(text) {
+            const badge = document.getElementById('syncStatusBadge');
+            if (badge) badge.textContent = text;
+        }
+
+        function sanitizeForFirebase(obj) {
+            if (obj === undefined) return null;
+            if (obj === null || typeof obj !== 'object') return obj;
+            if (Array.isArray(obj)) return obj.map(item => sanitizeForFirebase(item));
+            const cleaned = {};
+            Object.keys(obj).forEach((key) => {
+                if (obj[key] !== undefined) {
+                    cleaned[key] = sanitizeForFirebase(obj[key]);
+                }
+            });
+            return cleaned;
+        }
+
+        window.loginWithGoogle = async function() {
+            try {
+                setSyncBadge("⏳ 登入驗證中...");
+                await signInWithPopup(auth, googleProvider);
+            } catch (err) {
+                alert("Google 登入失敗：" + err.message);
+                setSyncBadge("☁️ 登入失敗");
+            }
+        };
+
+        window.logoutGoogle = async function() {
+            try {
+                await signOut(auth);
+            } catch (err) {
+                alert("登出失敗：" + err.message);
+            }
+        };
+
+        window.persistAllData = async function() {
+            window.normalizeAllCollections();
+            localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
+            localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
+            localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
+
+            if (!currentUser || isApplyingRemoteData) return;
+
+            try {
+                setSyncBadge("⏳ 同步中...");
+                const payload = sanitizeForFirebase({
+                    calendarTasks: window.calendarTasks,
+                    notes: window.notes,
+                    meetingNotes: window.meetingNotes,
+                    updatedAt: Date.now()
+                });
+                await set(ref(db, `users/${currentUser.uid}/workbench`), payload);
+                setSyncBadge(`✅ 已同步 (${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
+            } catch (err) {
+                console.error("雲端同步失敗:", err);
+                setSyncBadge("⚠️ 同步失敗");
+            }
+        };
+
+        function startCloudListener(uid) {
+            if (unsubscribeCloud) {
+                unsubscribeCloud();
+                unsubscribeCloud = null;
+            }
+            const userWorkbenchRef = ref(db, `users/${uid}/workbench`);
+            setSyncBadge("🔄 連線雲端中...");
+
+            unsubscribeCloud = onValue(userWorkbenchRef, async (snapshot) => {
+                const remoteData = snapshot.val();
+                if (remoteData) {
+                    isApplyingRemoteData = true;
+                    window.calendarTasks = Array.isArray(remoteData.calendarTasks) ? remoteData.calendarTasks : [];
+                    window.notes = Array.isArray(remoteData.notes) ? remoteData.notes : [];
+                    window.meetingNotes = Array.isArray(remoteData.meetingNotes) ? remoteData.meetingNotes : [];
+                    window.normalizeAllCollections();
+
+                    localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
+                    localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
+                    localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
+
+                    window.renderCalendar();
+                    window.renderNotes();
+                    if (document.getElementById('tabNotebook').classList.contains('active')) {
+                        window.renderMeetingNotes();
+                    }
+                    window.checkAndTriggerReminders();
+                    isApplyingRemoteData = false;
+                    setSyncBadge(`✅ 已即時同步 (${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
+                } else {
+                    await window.persistAllData();
+                }
+            }, (err) => {
+                console.error("監聽失敗:", err);
+                setSyncBadge("❌ 權限或連線錯誤");
+            });
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            const loginBtn = document.getElementById('btnGoogleLogin');
+            const logoutBtn = document.getElementById('btnGoogleLogout');
+
+            if (user) {
+                currentUser = user;
+                loginBtn.style.display = 'none';
+                logoutBtn.style.display = 'inline-block';
+                startCloudListener(user.uid);
+            } else {
+                currentUser = null;
+                if (unsubscribeCloud) {
+                    unsubscribeCloud();
+                    unsubscribeCloud = null;
+                }
+                loginBtn.style.display = 'inline-block';
+                logoutBtn.style.display = 'none';
+                setSyncBadge("☁️ 尚未登入（本機模式）");
+            }
         });
-        notes.forEach(n => { if(!n.id) n.id = 'note-' + Math.random() + Date.now(); });
+    </script>
+
+    <script>
+        window.calendarTasks = JSON.parse(localStorage.getItem('myCalendarTasks')) || [];
+        window.notes = JSON.parse(localStorage.getItem('myStickyNotes')) || [];
+        window.meetingNotes = JSON.parse(localStorage.getItem('myMeetingNotes')) || [];
+
+        function normalizeAllCollections() {
+            window.calendarTasks.forEach(t => {
+                if (!t.id) t.id = 'task-' + Math.random() + Date.now();
+                if (!t.startDate) t.startDate = t.date;
+                if (!t.endDate) t.endDate = t.date;
+                if (t.time === undefined) t.time = '';
+                if (t.reminderTimestamp === undefined) t.reminderTimestamp = null;
+                if (t.isDismissed === undefined) t.isDismissed = false;
+            });
+            window.notes.forEach(n => {
+                if (!n.id) n.id = 'note-' + Math.random() + Date.now();
+                if (n.reminderTime === undefined) n.reminderTime = null;
+                if (n.isDismissed === undefined) n.isDismissed = false;
+                if (n.isUrgent === undefined) n.isUrgent = false;
+                if (n.isDone === undefined) n.isDone = false;
+            });
+            window.meetingNotes.forEach(m => {
+                if (m.audio === undefined) m.audio = null;
+                if (m.content === undefined) m.content = '';
+                if (m.title === undefined) m.title = '未命名筆記';
+            });
+        }
+        window.normalizeAllCollections = normalizeAllCollections;
+        normalizeAllCollections();
 
         const weekDays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
         let currentViewDate = new Date(); 
@@ -294,7 +478,7 @@
         let currentEditingNoteIndex = -1;
 
         function exportAllData() {
-            let dataBundle = { calendarTasks: calendarTasks, notes: notes, meetingNotes: meetingNotes };
+            let dataBundle = { calendarTasks: window.calendarTasks, notes: window.notes, meetingNotes: window.meetingNotes };
             let blob = new Blob([JSON.stringify(dataBundle)], { type: "application/json" });
             let url = URL.createObjectURL(blob);
             let a = document.createElement('a');
@@ -306,15 +490,17 @@
         function importAllData(event) {
             let file = event.target.files[0]; if (!file) return;
             let reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = async function(e) {
                 try {
                     let imported = JSON.parse(e.target.result);
                     if (imported.calendarTasks && imported.notes && imported.meetingNotes) {
                         if (confirm("匯入將會完全覆蓋此裝置的舊有資料，確定執行？")) {
-                            localStorage.setItem('myCalendarTasks', JSON.stringify(imported.calendarTasks));
-                            localStorage.setItem('myStickyNotes', JSON.stringify(imported.notes));
-                            localStorage.setItem('myMeetingNotes', JSON.stringify(imported.meetingNotes));
-                            alert("🎉 資料同步成功！"); location.reload();
+                            window.calendarTasks = imported.calendarTasks;
+                            window.notes = imported.notes;
+                            window.meetingNotes = imported.meetingNotes;
+                            await window.persistAllData();
+                            alert("🎉 資料同步成功！");
+                            location.reload();
                         }
                     } else { alert("備份檔案格式不符。"); }
                 } catch (err) { alert("讀取失敗，請確認檔案格式。"); }
@@ -330,14 +516,14 @@
             container.appendChild(toast);
         }
         
-        function dismissNotification(id, type) {
+        async function dismissNotification(id, type) {
             delete activeToasts[id]; let toastEl = document.getElementById(`toast-${id}`); if (toastEl) toastEl.remove();
             if (type === 'cal') {
-                let task = calendarTasks.find(t => t.id === id); if (task) task.isDismissed = true;
-                localStorage.setItem('myCalendarTasks', JSON.stringify(calendarTasks)); renderCalendar();
+                let task = window.calendarTasks.find(t => t.id === id); if (task) task.isDismissed = true;
+                await window.persistAllData(); renderCalendar();
             } else if (type === 'note') {
-                let note = notes.find(n => n.id === id); if (note) note.isDismissed = true;
-                localStorage.setItem('myStickyNotes', JSON.stringify(notes)); renderNotes();
+                let note = window.notes.find(n => n.id === id); if (note) note.isDismissed = true;
+                await window.persistAllData(); renderNotes();
             }
         }
 
@@ -347,20 +533,20 @@
             if (!query) { panel.style.display = 'none'; return; }
             panel.innerHTML = ''; let totalMatches = 0;
             
-            calendarTasks.forEach(task => {
+            window.calendarTasks.forEach(task => {
                 if (task.title.toLowerCase().includes(query)) {
                     totalMatches++; 
                     let dateDisplay = task.startDate === task.endDate ? task.startDate : `${task.startDate} ~ ${task.endDate}`;
                     panel.innerHTML += `<div class="search-item click-action" onclick="openModifyModal('${task.id}')"><span class="search-badge badge-cal">📅 行事曆</span><strong>${dateDisplay}</strong> ➜ ${task.title} (點擊編輯)</div>`;
                 }
             });
-            notes.forEach(note => {
+            window.notes.forEach(note => {
                 if (note.text.toLowerCase().includes(query)) {
                     totalMatches++; let statusLabel = note.isDone ? '[已結案]' : '[進行中]';
                     panel.innerHTML += `<div class="search-item click-action" onclick="openNoteModifyMode('${note.id}')"><span class="search-badge badge-note">📝 便利貼</span><strong>${statusLabel}</strong> ➜ ${note.text} (點擊編輯)</div>`;
                 }
             });
-            meetingNotes.forEach((note, index) => {
+            window.meetingNotes.forEach((note, index) => {
                 if (note.title.toLowerCase().includes(query) || note.content.toLowerCase().includes(query)) {
                     totalMatches++; panel.innerHTML += `<div class="search-item click-action" onclick="jumpToMeetingNoteFromSearch(${index})"><span class="search-badge badge-nb">📓 筆記本</span><strong>${note.title}</strong></div>`;
                 }
@@ -503,9 +689,10 @@
                 injectTasksIntoGrid(startGridDate, 42);
             }
         }
+        window.renderCalendar = renderCalendar;
 
         function injectTasksIntoGrid(startDateObj, totalDaysSpan) {
-            calendarTasks.forEach((task) => {
+            window.calendarTasks.forEach((task) => {
                 let startTS = new Date(task.startDate + 'T00:00:00').getTime();
                 let endTS = new Date(task.endDate + 'T00:00:00').getTime();
                 let isMultiDay = task.startDate !== task.endDate;
@@ -553,7 +740,7 @@
         }
 
         function openModifyModal(taskId) {
-            let task = calendarTasks.find(t => t.id === taskId);
+            let task = window.calendarTasks.find(t => t.id === taskId);
             if (!task) return;
 
             document.getElementById('editingTaskId').value = task.id; 
@@ -578,7 +765,7 @@
 
         function closeModal() { document.getElementById('taskModal').style.display = 'none'; }
         
-        function saveTask() {
+        async function saveTask() {
             let targetId = document.getElementById('editingTaskId').value;
             let startDate = document.getElementById('taskStartDate').value;
             let endDate = document.getElementById('taskEndDate').value;
@@ -599,37 +786,37 @@
             }
             
             if (targetId) {
-                let taskIndex = calendarTasks.findIndex(t => t.id === targetId);
+                let taskIndex = window.calendarTasks.findIndex(t => t.id === targetId);
                 if (taskIndex !== -1) {
-                    calendarTasks[taskIndex].startDate = startDate;
-                    calendarTasks[taskIndex].endDate = endDate;
-                    calendarTasks[taskIndex].title = title;
-                    calendarTasks[taskIndex].time = time;
-                    calendarTasks[taskIndex].reminderTimestamp = reminderTimestamp;
-                    calendarTasks[taskIndex].isDismissed = false; 
+                    window.calendarTasks[taskIndex].startDate = startDate;
+                    window.calendarTasks[taskIndex].endDate = endDate;
+                    window.calendarTasks[taskIndex].title = title;
+                    window.calendarTasks[taskIndex].time = time || '';
+                    window.calendarTasks[taskIndex].reminderTimestamp = reminderTimestamp;
+                    window.calendarTasks[taskIndex].isDismissed = false; 
                 }
             } else {
-                calendarTasks.push({ 
+                window.calendarTasks.push({ 
                     id: 'task-' + Date.now() + Math.random(), 
                     startDate: startDate,
                     endDate: endDate,
                     title: title, 
-                    time: time, 
+                    time: time || '', 
                     reminderTimestamp: reminderTimestamp, 
                     isDismissed: false 
                 });
             }
             
-            localStorage.setItem('myCalendarTasks', JSON.stringify(calendarTasks)); 
+            await window.persistAllData(); 
             closeModal(); 
             renderCalendar();
         }
         
-        function deleteTaskById(taskId) {
+        async function deleteTaskById(taskId) {
             if(confirm("確定刪除此排程嗎？")) {
                 let toastEl = document.getElementById(`toast-${taskId}`); if (toastEl) toastEl.remove();
-                calendarTasks = calendarTasks.filter(t => t.id !== taskId);
-                localStorage.setItem('myCalendarTasks', JSON.stringify(calendarTasks)); 
+                window.calendarTasks = window.calendarTasks.filter(t => t.id !== taskId);
+                await window.persistAllData(); 
                 renderCalendar();
             }
         }
@@ -637,13 +824,12 @@
         // ====== 📝 智慧便利貼管理核心 (整合修改功能) ======
         function renderNotes() {
             const container = document.getElementById('notesContainer'); const showDone = document.getElementById('showDoneInput').checked; container.innerHTML = '';
-            notes.forEach((note) => {
+            window.notes.forEach((note) => {
                 if (note.isDone && !showDone) return;
                 let noteDiv = document.createElement('div'); noteDiv.className = `note ${note.isUrgent ? 'urgent' : ''} ${note.isDone ? 'done' : ''}`;
                 let urgentBadge = note.isUrgent ? `<span style="background:#f44336; color:white; font-size:11px; padding:2px 6px; border-radius:3px; font-weight:bold; margin-left:5px;">🚨 急件</span>` : ``;
                 let reminderHTML = note.reminderTime ? `<span style="color:#d32f2f; font-weight:bold;">🔔 ${new Date(note.reminderTime).toLocaleString()}</span>` : `<span></span>`;
                 
-                // 點選卡片任意處觸發編輯修改模式
                 noteDiv.onclick = () => openNoteModifyMode(note.id);
 
                 noteDiv.innerHTML = `
@@ -661,10 +847,10 @@
                 container.appendChild(noteDiv);
             });
         }
+        window.renderNotes = renderNotes;
 
-        // 啟動便利貼修改模式
         function openNoteModifyMode(noteId) {
-            let note = notes.find(n => n.id === noteId);
+            let note = window.notes.find(n => n.id === noteId);
             if (!note) return;
 
             document.getElementById('editingNoteId').value = note.id;
@@ -672,25 +858,20 @@
             document.getElementById('urgentInput').checked = note.isUrgent;
             
             if (note.reminderTime) {
-                // 將時間戳記轉回 datetime-local 輸入框能接受的 YYYY-MM-DDTHH:MM 格式
                 let d = new Date(note.reminderTime);
-                let tzOffset = d.getTimezoneOffset() * 60000; // 時區毫秒誤差
+                let tzOffset = d.getTimezoneOffset() * 60000;
                 let localISOTime = (new Date(d.getTime() - tzOffset)).toISOString().slice(0, 16);
                 document.getElementById('reminderInput').value = localISOTime;
             } else {
                 document.getElementById('reminderInput').value = '';
             }
 
-            // 切換按鈕文字外觀
             document.getElementById('btnSaveNote').innerText = '💾 儲存修改內容';
             document.getElementById('btnSaveNote').style.background = '#2b6cb0';
             document.getElementById('btnCancelNoteEdit').style.display = 'block';
-            
-            // 滾動讓輸入框置頂，方便手機端操作
             document.getElementById('tabSticky').scrollTop = 0;
         }
 
-        // 取消並清空便利貼欄位
         function clearNoteInput() {
             document.getElementById('editingNoteId').value = '';
             document.getElementById('noteInput').value = '';
@@ -702,8 +883,7 @@
             document.getElementById('btnCancelNoteEdit').style.display = 'none';
         }
 
-        // 整合一體的「新增與修改」儲存入口
-        function addOrUpdateNote() {
+        async function addOrUpdateNote() {
             let targetId = document.getElementById('editingNoteId').value;
             let text = document.getElementById('noteInput').value; 
             let reminder = document.getElementById('reminderInput').value; 
@@ -715,18 +895,16 @@
             let dateStr = new Date().toLocaleDateString('zh-TW') + " " + new Date().toLocaleTimeString('zh-TW', {hour: '2-digit', minute:'2-digit'});
 
             if (targetId) {
-                // 編輯模式
-                let noteIndex = notes.findIndex(n => n.id === targetId);
+                let noteIndex = window.notes.findIndex(n => n.id === targetId);
                 if (noteIndex !== -1) {
-                    notes[noteIndex].text = text;
-                    notes[noteIndex].reminderTime = reminderTime;
-                    notes[noteIndex].isUrgent = isUrgent;
-                    notes[noteIndex].usedDate = dateStr; // 儲存變更時自動打上最新時間戳記
-                    notes[noteIndex].isDismissed = false; // 重置通知阻斷
+                    window.notes[noteIndex].text = text;
+                    window.notes[noteIndex].reminderTime = reminderTime;
+                    window.notes[noteIndex].isUrgent = isUrgent;
+                    window.notes[noteIndex].usedDate = dateStr;
+                    window.notes[noteIndex].isDismissed = false;
                 }
             } else {
-                // 常規全新新增模式
-                notes.unshift({ 
+                window.notes.unshift({ 
                     id: 'note-' + Date.now() + Math.random(), 
                     text: text, 
                     usedDate: dateStr, 
@@ -737,24 +915,23 @@
                 });
             }
             
-            localStorage.setItem('myStickyNotes', JSON.stringify(notes)); 
+            await window.persistAllData(); 
             clearNoteInput(); 
             renderNotes();
         }
 
-        function toggleDoneById(noteId, isChecked) { 
-            let note = notes.find(n => n.id === noteId);
+        async function toggleDoneById(noteId, isChecked) { 
+            let note = window.notes.find(n => n.id === noteId);
             if(note) note.isDone = isChecked;
-            localStorage.setItem('myStickyNotes', JSON.stringify(notes)); 
+            await window.persistAllData(); 
             renderNotes(); 
         }
 
-        function deleteNoteById(noteId) {
+        async function deleteNoteById(noteId) {
             if(confirm("確定永久刪除此便利貼嗎？")) {
                 let toastEl = document.getElementById(`toast-${noteId}`); if (toastEl) toastEl.remove();
-                notes = notes.filter(n => n.id !== noteId);
-                localStorage.setItem('myStickyNotes', JSON.stringify(notes)); 
-                // 如果刪除的剛好是正在編輯的項目，順便清空輸入框
+                window.notes = window.notes.filter(n => n.id !== noteId);
+                await window.persistAllData(); 
                 if (document.getElementById('editingNoteId').value === noteId) clearNoteInput();
                 renderNotes();
             }
@@ -763,8 +940,8 @@
         // 會議筆記與音訊錄製
         function renderMeetingNotes() {
             const container = document.getElementById('notebookListContainer'); container.innerHTML = '';
-            if(meetingNotes.length === 0) { container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">目前沒有任何筆記</p>`; return; }
-            meetingNotes.forEach((note, index) => {
+            if(window.meetingNotes.length === 0) { container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">目前沒有任何筆記</p>`; return; }
+            window.meetingNotes.forEach((note, index) => {
                 let div = document.createElement('div'); div.className = 'notebook-item'; div.onclick = () => openNoteEditor(index);
                 let previewText = note.content.replace(/\n/g, ' ').substring(0, 30) + (note.content.length > 30 ? '...' : '');
                 let audioIcon = note.audio ? `<span style="color:#0066cc; font-size:12px; font-weight:bold;"> 🎙️ 內含錄音備忘</span>` : '';
@@ -772,6 +949,7 @@
                 container.appendChild(div);
             });
         }
+        window.renderMeetingNotes = renderMeetingNotes;
 
         function openNoteEditor(index) {
             document.getElementById('notebookListView').style.display = 'none'; document.getElementById('notebookEditView').style.display = 'flex';
@@ -779,8 +957,8 @@
             document.getElementById('btnStopRecord').style.display = 'none'; document.getElementById('audioPlayerContainer').innerHTML = ''; tempAudioBase64 = null;
             if (index === -1) { currentEditingNoteIndex = -1; document.getElementById('nbTitleInput').value = ''; document.getElementById('nbContentInput').value = ''; } 
             else {
-                currentEditingNoteIndex = index; document.getElementById('nbTitleInput').value = meetingNotes[index].title; document.getElementById('nbContentInput').value = meetingNotes[index].content;
-                if(meetingNotes[index].audio) { tempAudioBase64 = meetingNotes[index].audio; createAudioPlayer(tempAudioBase64); document.getElementById('recordStatus').innerText = "🎙️ 已包含錄音紀錄"; }
+                currentEditingNoteIndex = index; document.getElementById('nbTitleInput').value = window.meetingNotes[index].title; document.getElementById('nbContentInput').value = window.meetingNotes[index].content;
+                if(window.meetingNotes[index].audio) { tempAudioBase64 = window.meetingNotes[index].audio; createAudioPlayer(tempAudioBase64); document.getElementById('recordStatus').innerText = "🎙️ 已包含錄音紀錄"; }
             }
         }
         function closeNoteEditor() { if(mediaRecorder && mediaRecorder.state === "recording") { stopRecording(); } document.getElementById('notebookEditView').style.display = 'none'; document.getElementById('notebookListView').style.display = 'flex'; }
@@ -814,27 +992,28 @@
             container.appendChild(audio); container.appendChild(downloadBtn);
         }
 
-        function saveMeetingNote() {
+        async function saveMeetingNote() {
             let title = document.getElementById('nbTitleInput').value || '未命名筆記'; let content = document.getElementById('nbContentInput').value; let dateStr = new Date().toLocaleString('zh-TW');
-            if (currentEditingNoteIndex === -1) { meetingNotes.unshift({ title: title, content: content, date: dateStr, audio: tempAudioBase64 }); } 
-            else { meetingNotes[currentEditingNoteIndex].title = title; meetingNotes[currentEditingNoteIndex].content = content; meetingNotes[currentEditingNoteIndex].date = dateStr; meetingNotes[currentEditingNoteIndex].audio = tempAudioBase64; }
-            localStorage.setItem('myMeetingNotes', JSON.stringify(meetingNotes)); closeNoteEditor(); renderMeetingNotes();
+            if (currentEditingNoteIndex === -1) { window.meetingNotes.unshift({ title: title, content: content, date: dateStr, audio: tempAudioBase64 }); } 
+            else { window.meetingNotes[currentEditingNoteIndex].title = title; window.meetingNotes[currentEditingNoteIndex].content = content; window.meetingNotes[currentEditingNoteIndex].date = dateStr; window.meetingNotes[currentEditingNoteIndex].audio = tempAudioBase64; }
+            await window.persistAllData(); closeNoteEditor(); renderMeetingNotes();
         }
-        function deleteMeetingNote(index) { if(confirm("確定刪除此會議筆記嗎？")) { meetingNotes.splice(index, 1); localStorage.setItem('myMeetingNotes', JSON.stringify(meetingNotes)); renderMeetingNotes(); } }
+        async function deleteMeetingNote(index) { if(confirm("確定刪除此會議筆記嗎？")) { window.meetingNotes.splice(index, 1); await window.persistAllData(); renderMeetingNotes(); } }
 
         function checkAndTriggerReminders() {
             let nowTime = new Date().getTime();
-            calendarTasks.forEach((task) => {
+            window.calendarTasks.forEach((task) => {
                 if (task.reminderTimestamp && !task.isDismissed && nowTime >= task.reminderTimestamp) {
                     showNotificationToast(task.id, 'cal', `行程預警通知 (主行程日: ${task.startDate})`, task.title);
                 }
             });
-            notes.forEach((note) => {
+            window.notes.forEach((note) => {
                 if (!note.isDone && note.reminderTime && !note.isDismissed && nowTime >= note.reminderTime) {
                     showNotificationToast(note.id, 'note', `智慧便利貼時效提醒`, note.text);
                 }
             });
         }
+        window.checkAndTriggerReminders = checkAndTriggerReminders;
 
         window.addEventListener('resize', renderCalendar);
         setInterval(checkAndTriggerReminders, 10000);
