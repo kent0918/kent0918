@@ -108,7 +108,7 @@
         .note.done .note-text { text-decoration: line-through; color: #666; }
         .note-meta { font-size: 0.8em; color: #666; display: flex; justify-content: space-between; border-top: 1px dashed #ccc; padding-top: 8px; pointer-events: none;}
 
-        /* 會議筆記與錄音 */
+        /* 會議筆記列表與編輯 */
         .notebook-item { background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 10px; cursor: pointer;}
         .notebook-item:hover { border-color: #0066cc; }
         .nb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -116,10 +116,6 @@
         .nb-date { font-size: 12px; color: #718096; margin-bottom: 4px; }
         .nb-preview { font-size: 13px; color: #4a5568; }
         .editor-view { display: none; flex-direction: column; gap: 12px; height: 100%;}
-        .recorder-box { background: #edf2f7; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e0; display: flex; flex-direction: column; gap: 8px;}
-        .recorder-btns { display: flex; gap: 8px; }
-        .recorder-btns button { flex: 1; padding: 6px; font-size: 13px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;}
-        audio { width: 100%; margin-top: 5px; }
 
         /* 彈出彈窗 */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;}
@@ -203,7 +199,6 @@
             <!-- 頁籤 1：智慧便利貼區域 -->
             <div id="tabSticky" class="tab-content active">
                 <div class="input-group">
-                    <!-- 隱藏欄位用來記錄目前正在編輯哪一張便利貼 -->
                     <input type="hidden" id="editingNoteId" value="">
                     
                     <textarea id="noteInput" placeholder="輸入隨手待辦事項...(點擊下方已建立的便利貼卡片可以直接進行修改)"></textarea>
@@ -232,14 +227,6 @@
                 
                 <div id="notebookEditView" class="editor-view">
                     <input type="text" id="nbTitleInput" placeholder="筆記標題">
-                    <div class="recorder-box">
-                        <div class="recorder-status" id="recordStatus">🎙️ 語音備忘：就緒</div>
-                        <div class="recorder-btns">
-                            <button style="background:#fff;" id="btnStartRecord" onclick="startRecording()">🔴 開始錄音</button>
-                            <button style="background:#e53e3e; color:white; display:none;" id="btnStopRecord" onclick="stopRecording()">🛑 停止錄音</button>
-                        </div>
-                        <div id="audioPlayerContainer"></div>
-                    </div>
                     <textarea id="nbContentInput" placeholder="在此輸入詳細開會紀錄..." style="flex-grow: 1; min-height: 150px;"></textarea>
                     <div class="editor-actions">
                         <button class="btn-outline" style="flex: 1;" onclick="closeNoteEditor()">返回</button>
@@ -461,7 +448,6 @@
                 if (n.isDone === undefined) n.isDone = false;
             });
             window.meetingNotes.forEach(m => {
-                if (m.audio === undefined) m.audio = null;
                 if (m.content === undefined) m.content = '';
                 if (m.title === undefined) m.title = '未命名筆記';
             });
@@ -472,7 +458,6 @@
         const weekDays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
         let currentViewDate = new Date(); 
         let calendarViewMode = localStorage.getItem('calendarViewMode') || 'biweek';
-        let mediaRecorder; let audioChunks = []; let tempAudioBase64 = null;
         const nationalHolidays = ['2026-01-01', '2026-02-28', '2026-04-03', '2026-04-04', '2026-05-01', '2026-10-10'];
         let activeToasts = {};
         let currentEditingNoteIndex = -1;
@@ -937,15 +922,14 @@
             }
         }
 
-        // 會議筆記與音訊錄製
+        // 會議筆記
         function renderMeetingNotes() {
             const container = document.getElementById('notebookListContainer'); container.innerHTML = '';
             if(window.meetingNotes.length === 0) { container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">目前沒有任何筆記</p>`; return; }
             window.meetingNotes.forEach((note, index) => {
                 let div = document.createElement('div'); div.className = 'notebook-item'; div.onclick = () => openNoteEditor(index);
                 let previewText = note.content.replace(/\n/g, ' ').substring(0, 30) + (note.content.length > 30 ? '...' : '');
-                let audioIcon = note.audio ? `<span style="color:#0066cc; font-size:12px; font-weight:bold;"> 🎙️ 內含錄音備忘</span>` : '';
-                div.innerHTML = `<div class="nb-header"><div class="nb-title">📓 ${note.title} ${audioIcon}</div><button class="delete-btn" onclick="event.stopPropagation(); deleteMeetingNote(${index})">🗑️</button></div><div class="nb-date">更新於：${note.date}</div><div class="nb-preview">${previewText}</div>`;
+                div.innerHTML = `<div class="nb-header"><div class="nb-title">📓 ${note.title}</div><button class="delete-btn" onclick="event.stopPropagation(); deleteMeetingNote(${index})">🗑️</button></div><div class="nb-date">更新於：${note.date}</div><div class="nb-preview">${previewText}</div>`;
                 container.appendChild(div);
             });
         }
@@ -953,49 +937,17 @@
 
         function openNoteEditor(index) {
             document.getElementById('notebookListView').style.display = 'none'; document.getElementById('notebookEditView').style.display = 'flex';
-            document.getElementById('recordStatus').innerText = "🎙️ 語音備忘：就緒"; document.getElementById('btnStartRecord').style.display = 'block';
-            document.getElementById('btnStopRecord').style.display = 'none'; document.getElementById('audioPlayerContainer').innerHTML = ''; tempAudioBase64 = null;
             if (index === -1) { currentEditingNoteIndex = -1; document.getElementById('nbTitleInput').value = ''; document.getElementById('nbContentInput').value = ''; } 
             else {
                 currentEditingNoteIndex = index; document.getElementById('nbTitleInput').value = window.meetingNotes[index].title; document.getElementById('nbContentInput').value = window.meetingNotes[index].content;
-                if(window.meetingNotes[index].audio) { tempAudioBase64 = window.meetingNotes[index].audio; createAudioPlayer(tempAudioBase64); document.getElementById('recordStatus').innerText = "🎙️ 已包含錄音紀錄"; }
             }
         }
-        function closeNoteEditor() { if(mediaRecorder && mediaRecorder.state === "recording") { stopRecording(); } document.getElementById('notebookEditView').style.display = 'none'; document.getElementById('notebookListView').style.display = 'flex'; }
-
-        function startRecording() {
-            audioChunks = []; navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
-                mediaRecorder = new MediaRecorder(stream); mediaRecorder.start();
-                document.getElementById('recordStatus').innerHTML = "<span style='color:red;'>🔴 錄音中...請口述紀錄</span>";
-                document.getElementById('btnStartRecord').style.display = 'none'; document.getElementById('btnStopRecord').style.display = 'block';
-                mediaRecorder.ondataavailable = event => { audioChunks.push(event.data); };
-                mediaRecorder.onstop = () => {
-                    let audioBlob = new Blob(audioChunks, { type: 'audio/webm' }); let reader = new FileReader(); reader.readAsDataURL(audioBlob);
-                    reader.onloadend = function() { tempAudioBase64 = reader.result; createAudioPlayer(tempAudioBase64); document.getElementById('recordStatus').innerText = "🎙️ 錄音完成！(請記得點選儲存)"; }
-                    stream.getTracks().forEach(track => track.stop());
-                };
-            }).catch(err => { alert("無法啟動麥克風，請確認權限！"); });
-        }
-        function stopRecording() { if(mediaRecorder && mediaRecorder.state === "recording") { mediaRecorder.stop(); document.getElementById('btnStartRecord').style.display = 'block'; document.getElementById('btnStopRecord').style.display = 'none'; } }
-
-        document.getElementById('btnStopRecord').style.display = 'none';
-
-        function createAudioPlayer(base64Src) {
-            const container = document.getElementById('audioPlayerContainer'); container.innerHTML = '';
-            let audio = document.createElement('audio'); audio.controls = true; audio.src = base64Src;
-            let downloadBtn = document.createElement('button'); downloadBtn.className = 'btn-outline'; downloadBtn.style.cssText = "margin-top:5px; font-size:12px; padding:6px; width:100%; color:#2b6cb0; background:#ebf8ff; border-color:#bee3f8;";
-            downloadBtn.innerText = "📥 下載音檔至電腦硬碟";
-            downloadBtn.onclick = (e) => {
-                e.preventDefault(); let a = document.createElement('a'); a.href = base64Src;
-                a.download = `${document.getElementById('nbTitleInput').value || '語音備忘'}.webm`; a.click();
-            };
-            container.appendChild(audio); container.appendChild(downloadBtn);
-        }
+        function closeNoteEditor() { document.getElementById('notebookEditView').style.display = 'none'; document.getElementById('notebookListView').style.display = 'flex'; }
 
         async function saveMeetingNote() {
             let title = document.getElementById('nbTitleInput').value || '未命名筆記'; let content = document.getElementById('nbContentInput').value; let dateStr = new Date().toLocaleString('zh-TW');
-            if (currentEditingNoteIndex === -1) { window.meetingNotes.unshift({ title: title, content: content, date: dateStr, audio: tempAudioBase64 }); } 
-            else { window.meetingNotes[currentEditingNoteIndex].title = title; window.meetingNotes[currentEditingNoteIndex].content = content; window.meetingNotes[currentEditingNoteIndex].date = dateStr; window.meetingNotes[currentEditingNoteIndex].audio = tempAudioBase64; }
+            if (currentEditingNoteIndex === -1) { window.meetingNotes.unshift({ title: title, content: content, date: dateStr }); } 
+            else { window.meetingNotes[currentEditingNoteIndex].title = title; window.meetingNotes[currentEditingNoteIndex].content = content; window.meetingNotes[currentEditingNoteIndex].date = dateStr; }
             await window.persistAllData(); closeNoteEditor(); renderMeetingNotes();
         }
         async function deleteMeetingNote(index) { if(confirm("確定刪除此會議筆記嗎？")) { window.meetingNotes.splice(index, 1); await window.persistAllData(); renderMeetingNotes(); } }
