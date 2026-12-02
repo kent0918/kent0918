@@ -1,10 +1,1084 @@
-{
-  "rules": {
-    "users": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
-      }
-    }
-  }
-}
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧工作台</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; padding: 20px; background: #f0f2f5; margin: 0; height: 100vh; box-sizing: border-box; gap: 15px;}
+        
+        /* 頂部全域控制列 (搜尋 + 同步按鈕) */
+        .top-bar { display: flex; gap: 15px; width: 100%; background: white; padding: 12px 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); box-sizing: border-box; flex-shrink: 0; align-items: center; flex-wrap: wrap;}
+        .search-wrapper { position: relative; flex-grow: 1; min-width: 220px; }
+        .search-input { width: 100%; padding: 10px 15px; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 15px; box-sizing: border-box; outline: none; }
+        .search-input:focus { border-color: #0066cc; box-shadow: 0 0 0 3px rgba(0,102,204,0.1); }
+
+        .auth-sync-box { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+        .sync-badge { font-size: 12px; color: #4a5568; background: #edf2f7; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
+        .btn-auth { background: #1a73e8; color: white; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-auth:hover { background: #1557b0; }
+        .btn-logout { background: #e2e8f0; color: #2d3748; border: 1px solid #cbd5e0; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-logout:hover { background: #cbd5e0; }
+        
+        .sync-controls { display: flex; gap: 8px; flex-shrink: 0; }
+        .btn-sync { background: #4a5568; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 5px;}
+        .btn-sync:hover { background: #2d3748; }
+        
+        .search-results-box { position: absolute; top: 100%; left: 0; right: 0; background: white; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); max-height: 300px; overflow-y: auto; z-index: 2000; margin-top: 5px; border: 1px solid #e2e8f0; display: none;}
+        .search-item { padding: 12px 15px; border-bottom: 1px solid #edf2f7; font-size: 14px; color: #2d3748; line-height: 1.4; }
+        .search-item.click-action { cursor: pointer; }
+        .search-item.click-action:hover { background: #f7fafc; color: #0066cc; }
+        
+        .search-badge { display: inline-block; padding: 2px 6px; font-size: 11px; font-weight: bold; border-radius: 4px; margin-right: 8px; color: white; }
+        .badge-cal { background: #0066cc; }
+        .badge-note { background: #f59e0b; }
+        .badge-nb { background: #10b981; }
+
+        /* 主程式雙欄佈局 */
+        .app-container { display: flex; flex-grow: 1; gap: 20px; overflow: hidden; width: 100%; flex: 1; min-height: 0; }
+        .panel { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); overflow-y: auto; height: 100%; box-sizing: border-box;}
+        .calendar-panel { width: 60%; display: flex; flex-direction: column; }
+        .right-panel { width: 40%; background: #fafafa; display: flex; flex-direction: column; overflow: hidden;}
+        
+        h2 { color: #333; border-bottom: 2px solid #e0e5ec; padding-bottom: 10px; margin-top: 0; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;}
+        
+        /* 行事曆翻頁與視角控制 */
+        .cal-controls { display: flex; gap: 15px; align-items: center; }
+        .btn-group { display: flex; border: 1px solid #cbd5e0; border-radius: 6px; overflow: hidden; }
+        .btn-group button { background: #fff; border: none; padding: 6px 12px; font-size: 13px; cursor: pointer; border-right: 1px solid #cbd5e0; }
+        .btn-group button:last-child { border-right: none; }
+        .btn-group button.active { background: #0066cc; color: white; font-weight: bold; }
+        .nav-btns { display: flex; gap: 5px; }
+        .nav-btns button { background: #fff; border: 1px solid #ccc; padding: 5px 10px; border-radius: 5px; cursor: pointer; color: #333; }
+        .nav-btns button:hover { background: #e9ecef; }
+        .nav-btns button.btn-today { background: #e3f2fd; color: #0066cc; border-color: #0066cc; font-weight: bold;}
+
+        /* 行事曆滾動區域 */
+        .calendar-scroll-area { flex-grow: 1; overflow-y: auto; padding-right: 5px; }
+        .week-title { font-weight: bold; margin: 15px 0 5px 0; color: #555; }
+        .week-title:first-of-type { margin-top: 5px; }
+        
+        /* 行事曆網格 */
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 15px;}
+        .day-cell { border: 1px solid #e0e0e0; border-radius: 8px; min-height: 110px; display: flex; flex-direction: column; background: #fff; padding: 6px; box-sizing: border-box;}
+        .day-header { text-align: center; font-size: 13px; font-weight: bold; padding-bottom: 4px; border-bottom: 1px solid #eee; margin-bottom: 6px; color: #666;}
+        .day-header.today { background: #0066cc; color: white; border-radius: 4px; border: none; padding: 2px 0;}
+        
+        /* 行程樣式 */
+        .cal-task { background: #e3f2fd; border-left: 3px solid #0066cc; padding: 4px; font-size: 11px; border-radius: 3px; margin-bottom: 4px; position: relative; word-break: break-all; cursor: pointer; transition: background 0.2s;}
+        .cal-task:hover { background: #d0e7ff; }
+        .cal-task.multi-day { background: #e6fffa; border-left: 3px solid #319795; color: #234e52; }
+        .cal-task.multi-day:hover { background: #b2f5ea; }
+        .cal-task .del-task { float: right; color: #999; cursor: pointer; border: none; background: none; font-size: 10px; padding: 0; margin-left: 4px; font-weight: bold;}
+        .cal-task .del-task:hover { color: #e53e3e; }
+        .cal-time { font-weight: bold; color: #d32f2f; display: block; }
+        .add-task-btn { margin-top: auto; background: #f8f9fa; border: 1px dashed #ccc; cursor: pointer; padding: 4px; border-radius: 4px; color: #666; font-size: 11px; text-align: center;}
+        .add-task-btn:hover { background: #e9ecef; }
+
+        /* 頁籤系統 */
+        .tabs { display: flex; border-bottom: 2px solid #ccc; margin-bottom: 15px; flex-shrink: 0;}
+        .tab-btn { background: none; border: none; padding: 10px 15px; font-size: 15px; cursor: pointer; color: #666; border-radius: 8px 8px 0 0; margin-bottom: -2px; font-weight: bold;}
+        .tab-btn.active { background: #0066cc; color: white; border: 2px solid #0066cc; border-bottom: none; }
+        .tab-content { display: none; flex-direction: column; flex-grow: 1; overflow-y: auto;}
+        .tab-content.active { display: flex; }
+
+        /* 便利貼樣式 */
+        .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; flex-shrink: 0;}
+        textarea, input[type="text"], select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; resize: vertical; font-size: 14px; box-sizing: border-box; font-family: inherit;}
+        input[type="datetime-local"], input[type="time"], input[type="date"] { padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-family: inherit; font-size: 14px; box-sizing: border-box;}
+        button.primary-btn { background: #0066cc; color: white; border: none; padding: 10px; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold;}
+        button.primary-btn:hover { background: #0052a3; }
+        button.secondary-btn { background: #e2e8f0; color: #4a5568; border: 1px solid #cbd5e0; padding: 8px; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: bold;}
+        button.secondary-btn:hover { background: #edf2f7; }
+        .btn-outline { background: white; border: 1px solid #cbd5e0; color: #2d3748; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .editor-actions { display: flex; gap: 10px; margin-top: 8px; }
+        .board-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        
+        /* 便利貼卡片樣式 */
+        .note { background: #fff59d; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 2px 2px 8px rgba(0,0,0,0.1); position: relative; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;}
+        .note:hover { transform: translateY(-2px); box-shadow: 2px 5px 12px rgba(0,0,0,0.15); background: #fff9c4;}
+        .note.urgent { background: #ffcdd2; border-left: 4px solid #f44336; } 
+        .note.urgent:hover { background: #ffebee; }
+        .note.done { background: #e0e0e0; opacity: 0.7; } 
+        .note-header { display: flex; justify-content: space-between; margin-bottom: 8px; align-items: center;}
+        .done-checkbox { transform: scale(1.3); cursor: pointer; width: 18px; height: 18px;}
+        .delete-btn { background: none; border: none; color: #999; cursor: pointer; font-size: 14px;}
+        .delete-btn:hover { color: red; }
+        .note-text { margin: 0 0 10px 0; white-space: pre-wrap; line-height: 1.5; color: #333;}
+        .note.done .note-text { text-decoration: line-through; color: #666; }
+        .note-meta { font-size: 0.8em; color: #666; display: flex; justify-content: space-between; border-top: 1px dashed #ccc; padding-top: 8px; pointer-events: none;}
+
+        /* 會議筆記列表與編輯 */
+        .notebook-item { background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 10px; cursor: pointer; transition: border-color 0.2s;}
+        .notebook-item:hover { border-color: #0066cc; }
+        .nb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .nb-title { font-weight: bold; color: #2d3748; font-size: 15px; }
+        .nb-date { font-size: 12px; color: #718096; margin-bottom: 6px; }
+        .nb-outline { font-size: 12px; color: #2b6cb0; background: #ebf8ff; padding: 6px 8px; border-radius: 5px; margin-bottom: 6px; white-space: pre-wrap; }
+        .nb-preview { font-size: 13px; color: #4a5568; white-space: pre-wrap; }
+        .editor-view { display: none; flex-direction: column; gap: 10px; height: 100%;}
+        .field-label { font-size: 12px; font-weight: bold; color: #4a5568; margin-bottom: 4px; display: block; }
+
+        /* 彈出彈窗 */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;}
+        .modal { background: white; padding: 25px; border-radius: 10px; width: 90%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;}
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px;}
+        .modal-actions button { padding: 8px 15px; cursor: pointer; border-radius: 5px; border: none;}
+        .modal-actions .btn-cancel { background: #e2e8f0; }
+        .modal-actions .btn-save { background: #0066cc; color: white; }
+
+        /* 右上角常駐通知中心 */
+        .notification-container { position: fixed; top: 20px; right: 20px; z-index: 3000; display: flex; flex-direction: column; gap: 10px; width: 300px; max-height: 90vh; overflow-y: auto; pointer-events: none; }
+        .notification-toast { background: #fff5f5; border-left: 5px solid #ff4d4f; padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); position: relative; pointer-events: auto; box-sizing: border-box; }
+        .toast-close-btn { position: absolute; top: 10px; right: 10px; background: none; border: none; color: #999; cursor: pointer; font-size: 16px; font-weight: bold; }
+        .toast-title { font-weight: bold; color: #d32f2f; font-size: 14px; margin-bottom: 6px; }
+        .toast-msg { font-size: 13px; color: #333; white-space: pre-wrap; word-break: break-all; max-height: 100px; overflow-y: auto;}
+
+        /* 📱 RWD 手機響應式介面優化 📱 */
+        @media (max-width: 1024px) {
+            body { height: auto; overflow-y: auto; padding: 10px; gap: 10px;}
+            .top-bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px; }
+            .auth-sync-box { justify-content: space-between; }
+            .sync-controls { justify-content: space-between; }
+            .sync-controls button { flex: 1; justify-content: center; }
+            .app-container { flex-direction: column; height: auto; overflow: visible; gap: 15px; }
+            .panel { width: 100% !important; height: auto !important; overflow: visible; padding: 15px; }
+            .calendar-grid { grid-template-columns: repeat(2, 1fr); } 
+            .day-cell { min-height: 140px; }
+            .notification-container { width: calc(100% - 40px); left: 20px; right: 20px; top: 10px; }
+            .cal-controls { flex-direction: column; align-items: stretch; gap: 8px;}
+            .btn-group, .nav-btns { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="search-wrapper">
+            <input type="text" id="globalSearchInput" class="search-input" placeholder="🔍 輸入關鍵字，一鍵搜穿行事曆、便利貼、會議筆記本..." oninput="performGlobalSearch()">
+            <div id="searchResultsPanel" class="search-results-box"></div>
+        </div>
+
+        <div class="auth-sync-box">
+            <span id="syncStatusBadge" class="sync-badge">☁️ 尚未登入（本機模式）</span>
+            <button id="btnGoogleLogin" class="btn-auth" onclick="loginWithGoogle()">Google 登入同步</button>
+            <button id="btnGoogleLogout" class="btn-logout" onclick="logoutGoogle()" style="display:none;">登出</button>
+        </div>
+        
+        <div class="sync-controls">
+            <button class="btn-sync" onclick="exportAllData()">📤 匯出資料</button>
+            <button class="btn-sync" onclick="document.getElementById('importFileInput').click()">📥 匯入資料</button>
+            <input type="file" id="importFileInput" style="display: none;" onchange="importAllData(event)" accept=".json">
+        </div>
+    </div>
+
+    <div class="app-container">
+        <div class="panel calendar-panel">
+            <h2>
+                <span id="calendarViewTitle">📅 行事曆</span>
+                <div class="cal-controls">
+                    <div class="btn-group">
+                        <button id="view-week" onclick="switchCalendarView('week')">單週</button>
+                        <button id="view-biweek" class="active" onclick="switchCalendarView('biweek')">雙週</button>
+                        <button id="view-month" onclick="switchCalendarView('month')">月分</button>
+                    </div>
+                    <div class="nav-btns">
+                        <button onclick="navigateCalendar(-1)">◀ 上一個</button>
+                        <button class="btn-today" onclick="resetToToday()">今天</button>
+                        <button onclick="navigateCalendar(1)">下一個 ▶</button>
+                    </div>
+                </div>
+            </h2>
+            <div class="calendar-scroll-area" id="calendarRenderArea"></div>
+        </div>
+
+        <div class="panel right-panel">
+            <div class="tabs">
+                <button class="tab-btn active" id="btnTabSticky" onclick="switchTab('sticky')">📝 智慧便利貼</button>
+                <button class="tab-btn" id="btnTabNotebook" onclick="switchTab('notebook')">📓 會議筆記本</button>
+            </div>
+
+            <!-- 頁籤 1：智慧便利貼區域 -->
+            <div id="tabSticky" class="tab-content active">
+                <div class="input-group">
+                    <input type="hidden" id="editingNoteId" value="">
+                    
+                    <textarea id="noteInput" placeholder="輸入隨手待辦事項...(點擊下方已建立的便利貼卡片可以直接進行修改)"></textarea>
+                    <div class="note-options">
+                        <label style="cursor:pointer; color: #d32f2f; font-weight:bold;"><input type="checkbox" id="urgentInput"> 🚨 標記為急件</label>
+                    </div>
+                    <label style="font-size: 12px; color: #555;">提醒時間：</label>
+                    <input type="datetime-local" id="reminderInput">
+                    
+                    <button class="primary-btn" id="btnSaveNote" onclick="addOrUpdateNote()">新增便利貼</button>
+                    <button class="secondary-btn" id="btnCancelNoteEdit" onclick="clearNoteInput()" style="display: none;">取消編輯</button>
+                </div>
+                <div class="board-header">
+                    <span style="font-weight: bold; color: #555;">進行中事項</span>
+                    <label style="font-size: 14px; cursor: pointer; color: #0066cc;"><input type="checkbox" id="showDoneInput" onchange="renderNotes()"> 顯示已處理</label>
+                </div>
+                <div id="notesContainer"></div>
+            </div>
+
+            <!-- 頁籤 2：會議筆記本區域 (純文字：日期 + 標題 + 大綱 + 內容) -->
+            <div id="tabNotebook" class="tab-content">
+                <div id="notebookListView" style="display: flex; flex-direction: column; flex-grow: 1;">
+                    <button class="primary-btn" style="margin-bottom: 15px;" onclick="openNoteEditor(-1)">+ 新增會議筆記</button>
+                    <div id="notebookListContainer"></div>
+                </div>
+                
+                <div id="notebookEditView" class="editor-view">
+                    <div>
+                        <label class="field-label" for="nbDateInput">📅 會議日期</label>
+                        <input type="date" id="nbDateInput" style="width: 100%;">
+                    </div>
+
+                    <div>
+                        <label class="field-label" for="nbTitleInput">📌 會議標題</label>
+                        <input type="text" id="nbTitleInput" placeholder="輸入會議標題">
+                    </div>
+
+                    <div>
+                        <label class="field-label" for="nbOutlineInput">📋 會議大綱</label>
+                        <textarea id="nbOutlineInput" rows="3" placeholder="輸入會議議程、重點大綱..." style="min-height: 75px;"></textarea>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; flex-grow: 1;">
+                        <label class="field-label" for="nbContentInput">📝 會議內容</label>
+                        <textarea id="nbContentInput" placeholder="在此輸入詳細開會紀錄..." style="flex-grow: 1; min-height: 140px;"></textarea>
+                    </div>
+
+                    <div class="editor-actions">
+                        <button class="btn-outline" style="flex: 1;" onclick="closeNoteEditor()">返回</button>
+                        <button class="primary-btn" style="flex: 2;" onclick="saveMeetingNote()">💾 儲存筆記</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 行程設定視窗 -->
+    <div class="modal-overlay" id="taskModal">
+        <div class="modal">
+            <h3 style="margin:0;" id="modalDateTitle">行程排程設定</h3>
+            <input type="hidden" id="editingTaskId" value="">
+            
+            <div style="display: flex; gap: 10px; flex-direction: column;">
+                <label style="font-size: 13px; font-weight: bold; color: #555;">📅 日期範圍設定：</label>
+                <div style="display: flex; gap: 5px; align-items: center;">
+                    <input type="date" id="taskStartDate" style="flex: 1;">
+                    <span>至</span>
+                    <input type="date" id="taskEndDate" style="flex: 1;">
+                </div>
+            </div>
+            
+            <div style="margin-top: 5px;">
+                <label style="font-size: 13px; font-weight: bold; color: #555;">✏️ 行程內容：</label>
+                <input type="text" id="taskTitle" placeholder="例如：日本東京出差、特別特休">
+            </div>
+
+            <div>
+                <label style="font-size: 13px; font-weight: bold; color: #555;">⏰ 開始時間 (可不填)：</label>
+                <input type="time" id="taskTime">
+            </div>
+
+            <fieldset style="border: 1px solid #cbd5e0; border-radius: 6px; padding: 10px;">
+                <legend style="font-size: 12px; color: #0066cc; font-weight: bold;">🔔 提前預警</legend>
+                <select id="taskReminderOffset">
+                    <option value="0">當天提醒</option>
+                    <option value="1">1 天前提醒</option>
+                    <option value="2">2 天前提醒</option>
+                    <option value="3">3 天前提醒</option>
+                </select>
+                <input type="time" id="taskReminderTime" style="margin-top:5px; width:100%; padding:5px; box-sizing:border-box;">
+            </fieldset>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeModal()">取消</button>
+                <button class="btn-save" onclick="saveTask()">儲存行程</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification-container" id="notificationContainer"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyChua6Tudk8LIckZ7mn03RXnAT83BanzTY",
+            authDomain: "kent-workspace.firebaseapp.com",
+            databaseURL: "https://kent-workspace-default-rtdb.firebaseio.com",
+            projectId: "kent-workspace",
+            storageBucket: "kent-workspace.firebasestorage.app",
+            messagingSenderId: "309441104197",
+            appId: "1:309441104197:web:a386212205c7b14a69d62c",
+            measurementId: "G-G5DBDE2989"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+        const googleProvider = new GoogleAuthProvider();
+
+        let currentUser = null;
+        let unsubscribeCloud = null;
+        let isApplyingRemoteData = false;
+
+        function setSyncBadge(text) {
+            const badge = document.getElementById('syncStatusBadge');
+            if (badge) badge.textContent = text;
+        }
+
+        function sanitizeForFirebase(obj) {
+            if (obj === undefined) return null;
+            if (obj === null || typeof obj !== 'object') return obj;
+            if (Array.isArray(obj)) return obj.map(item => sanitizeForFirebase(item));
+            const cleaned = {};
+            Object.keys(obj).forEach((key) => {
+                if (obj[key] !== undefined) {
+                    cleaned[key] = sanitizeForFirebase(obj[key]);
+                }
+            });
+            return cleaned;
+        }
+
+        window.loginWithGoogle = async function() {
+            try {
+                setSyncBadge("⏳ 登入驗證中...");
+                await signInWithPopup(auth, googleProvider);
+            } catch (err) {
+                alert("Google 登入失敗：" + err.message);
+                setSyncBadge("☁️ 登入失敗");
+            }
+        };
+
+        window.logoutGoogle = async function() {
+            try {
+                await signOut(auth);
+            } catch (err) {
+                alert("登出失敗：" + err.message);
+            }
+        };
+
+        window.persistAllData = async function() {
+            window.normalizeAllCollections();
+            localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
+            localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
+            localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
+
+            if (!currentUser || isApplyingRemoteData) return;
+
+            try {
+                setSyncBadge("⏳ 同步中...");
+                const payload = sanitizeForFirebase({
+                    calendarTasks: window.calendarTasks,
+                    notes: window.notes,
+                    meetingNotes: window.meetingNotes,
+                    updatedAt: Date.now()
+                });
+                await set(ref(db, `users/${currentUser.uid}/workbench`), payload);
+                setSyncBadge(`✅ 已同步 (${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
+            } catch (err) {
+                console.error("雲端同步失敗:", err);
+                setSyncBadge("⚠️ 同步失敗");
+            }
+        };
+
+        function startCloudListener(uid) {
+            if (unsubscribeCloud) {
+                unsubscribeCloud();
+                unsubscribeCloud = null;
+            }
+            const userWorkbenchRef = ref(db, `users/${uid}/workbench`);
+            setSyncBadge("🔄 連線雲端中...");
+
+            unsubscribeCloud = onValue(userWorkbenchRef, async (snapshot) => {
+                const remoteData = snapshot.val();
+                if (remoteData) {
+                    isApplyingRemoteData = true;
+                    window.calendarTasks = Array.isArray(remoteData.calendarTasks) ? remoteData.calendarTasks : [];
+                    window.notes = Array.isArray(remoteData.notes) ? remoteData.notes : [];
+                    window.meetingNotes = Array.isArray(remoteData.meetingNotes) ? remoteData.meetingNotes : [];
+                    window.normalizeAllCollections();
+
+                    localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
+                    localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
+                    localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
+
+                    window.renderCalendar();
+                    window.renderNotes();
+                    if (document.getElementById('tabNotebook').classList.contains('active')) {
+                        window.renderMeetingNotes();
+                    }
+                    window.checkAndTriggerReminders();
+                    isApplyingRemoteData = false;
+                    setSyncBadge(`✅ 已即時同步 (${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
+                } else {
+                    await window.persistAllData();
+                }
+            }, (err) => {
+                console.error("監聽失敗:", err);
+                setSyncBadge("❌ 權限或連線錯誤");
+            });
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            const loginBtn = document.getElementById('btnGoogleLogin');
+            const logoutBtn = document.getElementById('btnGoogleLogout');
+
+            if (user) {
+                currentUser = user;
+                loginBtn.style.display = 'none';
+                logoutBtn.style.display = 'inline-block';
+                startCloudListener(user.uid);
+            } else {
+                currentUser = null;
+                if (unsubscribeCloud) {
+                    unsubscribeCloud();
+                    unsubscribeCloud = null;
+                }
+                loginBtn.style.display = 'inline-block';
+                logoutBtn.style.display = 'none';
+                setSyncBadge("☁️ 尚未登入（本機模式）");
+            }
+        });
+    </script>
+
+    <script>
+        function getTodayDateStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        window.calendarTasks = JSON.parse(localStorage.getItem('myCalendarTasks')) || [];
+        window.notes = JSON.parse(localStorage.getItem('myStickyNotes')) || [];
+        window.meetingNotes = JSON.parse(localStorage.getItem('myMeetingNotes')) || [];
+
+        function normalizeAllCollections() {
+            window.calendarTasks.forEach(t => {
+                if (!t.id) t.id = 'task-' + Math.random() + Date.now();
+                if (!t.startDate) t.startDate = t.date;
+                if (!t.endDate) t.endDate = t.date;
+                if (t.time === undefined) t.time = '';
+                if (t.reminderTimestamp === undefined) t.reminderTimestamp = null;
+                if (t.isDismissed === undefined) t.isDismissed = false;
+            });
+            window.notes.forEach(n => {
+                if (!n.id) n.id = 'note-' + Math.random() + Date.now();
+                if (n.reminderTime === undefined) n.reminderTime = null;
+                if (n.isDismissed === undefined) n.isDismissed = false;
+                if (n.isUrgent === undefined) n.isUrgent = false;
+                if (n.isDone === undefined) n.isDone = false;
+            });
+            window.meetingNotes.forEach(m => {
+                if (!m.meetingDate) {
+                    m.meetingDate = getTodayDateStr();
+                }
+                if (m.outline === undefined) m.outline = '';
+                if (m.content === undefined) m.content = '';
+                if (m.title === undefined) m.title = '未命名會議';
+            });
+        }
+        window.normalizeAllCollections = normalizeAllCollections;
+        normalizeAllCollections();
+
+        const weekDays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+        let currentViewDate = new Date(); 
+        let calendarViewMode = localStorage.getItem('calendarViewMode') || 'biweek';
+        const nationalHolidays = ['2026-01-01', '2026-02-28', '2026-04-03', '2026-04-04', '2026-05-01', '2026-10-10'];
+        let activeToasts = {};
+        let currentEditingNoteIndex = -1;
+
+        function exportAllData() {
+            let dataBundle = { calendarTasks: window.calendarTasks, notes: window.notes, meetingNotes: window.meetingNotes };
+            let blob = new Blob([JSON.stringify(dataBundle)], { type: "application/json" });
+            let url = URL.createObjectURL(blob);
+            let a = document.createElement('a');
+            a.href = url;
+            a.download = `智慧工作台備份_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+        }
+
+        function importAllData(event) {
+            let file = event.target.files[0]; if (!file) return;
+            let reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    let imported = JSON.parse(e.target.result);
+                    if (imported.calendarTasks && imported.notes && imported.meetingNotes) {
+                        if (confirm("匯入將會完全覆蓋此裝置的舊有資料，確定執行？")) {
+                            window.calendarTasks = imported.calendarTasks;
+                            window.notes = imported.notes;
+                            window.meetingNotes = imported.meetingNotes;
+                            await window.persistAllData();
+                            alert("🎉 資料同步成功！");
+                            location.reload();
+                        }
+                    } else { alert("備份檔案格式不符。"); }
+                } catch (err) { alert("讀取失敗，請確認檔案格式。"); }
+            };
+            reader.readAsText(file);
+        }
+
+        function showNotificationToast(id, type, title, message) {
+            if (activeToasts[id]) return; activeToasts[id] = true;
+            const container = document.getElementById('notificationContainer');
+            let toast = document.createElement('div'); toast.className = 'notification-toast'; toast.id = `toast-${id}`;
+            toast.innerHTML = `<button class="toast-close-btn" onclick="dismissNotification('${id}', '${type}')">✖</button><div class="toast-title">🔔 ${escapeHTML(title)}</div><div class="toast-msg">${escapeHTML(message)}</div>`;
+            container.appendChild(toast);
+        }
+        
+        async function dismissNotification(id, type) {
+            delete activeToasts[id]; let toastEl = document.getElementById(`toast-${id}`); if (toastEl) toastEl.remove();
+            if (type === 'cal') {
+                let task = window.calendarTasks.find(t => t.id === id); if (task) task.isDismissed = true;
+                await window.persistAllData(); renderCalendar();
+            } else if (type === 'note') {
+                let note = window.notes.find(n => n.id === id); if (note) note.isDismissed = true;
+                await window.persistAllData(); renderNotes();
+            }
+        }
+
+        function performGlobalSearch() {
+            const query = document.getElementById('globalSearchInput').value.trim().toLowerCase();
+            const panel = document.getElementById('searchResultsPanel');
+            if (!query) { panel.style.display = 'none'; return; }
+            panel.innerHTML = ''; let totalMatches = 0;
+            
+            window.calendarTasks.forEach(task => {
+                if (task.title.toLowerCase().includes(query)) {
+                    totalMatches++; 
+                    let dateDisplay = task.startDate === task.endDate ? task.startDate : `${task.startDate} ~ ${task.endDate}`;
+                    panel.innerHTML += `<div class="search-item click-action" onclick="openModifyModal('${task.id}')"><span class="search-badge badge-cal">📅 行事曆</span><strong>${escapeHTML(dateDisplay)}</strong> ➜ ${escapeHTML(task.title)} (點擊編輯)</div>`;
+                }
+            });
+            window.notes.forEach(note => {
+                if (note.text.toLowerCase().includes(query)) {
+                    totalMatches++; let statusLabel = note.isDone ? '[已結案]' : '[進行中]';
+                    panel.innerHTML += `<div class="search-item click-action" onclick="openNoteModifyMode('${note.id}')"><span class="search-badge badge-note">📝 便利貼</span><strong>${statusLabel}</strong> ➜ ${escapeHTML(note.text)} (點擊編輯)</div>`;
+                }
+            });
+            window.meetingNotes.forEach((note, index) => {
+                const matchTitle = (note.title || '').toLowerCase().includes(query);
+                const matchOutline = (note.outline || '').toLowerCase().includes(query);
+                const matchContent = (note.content || '').toLowerCase().includes(query);
+                const matchDate = (note.meetingDate || '').toLowerCase().includes(query);
+                if (matchTitle || matchOutline || matchContent || matchDate) {
+                    totalMatches++;
+                    panel.innerHTML += `<div class="search-item click-action" onclick="jumpToMeetingNoteFromSearch(${index})"><span class="search-badge badge-nb">📓 筆記本</span><strong>${escapeHTML(note.meetingDate || '')} ${escapeHTML(note.title)}</strong></div>`;
+                }
+            });
+            if (totalMatches > 0) { panel.style.display = 'block'; } else { panel.innerHTML = `<div class="search-item" style="color:#999; text-align:center;">無相符資料</div>`; panel.style.display = 'block'; }
+        }
+        function jumpToMeetingNoteFromSearch(index) { switchTab('notebook'); openNoteEditor(index); document.getElementById('globalSearchInput').value = ''; document.getElementById('searchResultsPanel').style.display = 'none'; }
+        document.addEventListener('click', function(e) { const wrapper = document.querySelector('.search-wrapper'); if (wrapper && !wrapper.contains(e.target)) { document.getElementById('searchResultsPanel').style.display = 'none'; } });
+
+        function switchTab(tabName) {
+            document.getElementById('btnTabSticky').classList.remove('active'); document.getElementById('btnTabNotebook').classList.remove('active');
+            document.getElementById('tabSticky').classList.remove('active'); document.getElementById('tabNotebook').classList.remove('active');
+            if(tabName === 'sticky') { document.getElementById('btnTabSticky').classList.add('active'); document.getElementById('tabSticky').classList.add('active'); } 
+            else { document.getElementById('btnTabNotebook').classList.add('active'); document.getElementById('tabNotebook').classList.add('active'); renderMeetingNotes(); }
+        }
+
+        function switchCalendarView(mode) {
+            calendarViewMode = mode;
+            localStorage.setItem('calendarViewMode', mode);
+            document.querySelectorAll('.btn-group button').forEach(b => b.classList.remove('active'));
+            document.getElementById(`view-${mode}`).classList.add('active');
+            renderCalendar();
+        }
+
+        function navigateCalendar(direction) {
+            if (calendarViewMode === 'week') {
+                currentViewDate.setDate(currentViewDate.getDate() + (direction * 7));
+            } else if (calendarViewMode === 'biweek') {
+                currentViewDate.setDate(currentViewDate.getDate() + (direction * 14));
+            } else if (calendarViewMode === 'month') {
+                currentViewDate.setMonth(currentViewDate.getMonth() + direction);
+            }
+            renderCalendar();
+        }
+
+        function resetToToday() { currentViewDate = new Date(); renderCalendar(); }
+
+        function renderCalendar() {
+            const area = document.getElementById('calendarRenderArea');
+            area.innerHTML = '';
+            let realToday = new Date().toDateString();
+
+            if (calendarViewMode === 'week' || calendarViewMode === 'biweek') {
+                let totalDays = calendarViewMode === 'week' ? 7 : 14;
+                let tempDate = new Date(currentViewDate);
+                let dayOfWeek = tempDate.getDay();
+                let diffToMonday = tempDate.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1); 
+                let startOfViewWeek = new Date(tempDate.setDate(diffToMonday));
+                
+                document.getElementById('calendarViewTitle').innerText = `📅 行事曆 (${calendarViewMode === 'week' ? '單週' : '雙週'}檢視)`;
+
+                let weeksCount = totalDays / 7;
+                for (let w = 0; w < weeksCount; w++) {
+                    let wStart = new Date(startOfViewWeek);
+                    wStart.setDate(wStart.getDate() + (w * 7));
+                    
+                    let titleDiv = document.createElement('div');
+                    titleDiv.className = 'week-title';
+                    titleDiv.innerText = `▼ ${wStart.getMonth() + 1}月 第 ${w + 1} 週`;
+                    area.appendChild(titleDiv);
+
+                    let gridDiv = document.createElement('div');
+                    gridDiv.className = 'calendar-grid';
+                    
+                    for (let dIdx = 0; dIdx < 7; dIdx++) {
+                        let currentDay = new Date(wStart);
+                        currentDay.setDate(currentDay.getDate() + dIdx);
+                        let dateStr = `${currentDay.getFullYear()}-${String(currentDay.getMonth()+1).padStart(2,'0')}-${String(currentDay.getDate()).padStart(2,'0')}`;
+                        
+                        let displayDate = `${currentDay.getMonth()+1}/${currentDay.getDate()} (${weekDays[currentDay.getDay()]})`;
+                        
+                        let isToday = (realToday === currentDay.toDateString());
+                        let isWeekend = (currentDay.getDay() === 0 || currentDay.getDay() === 6);
+                        let isHoliday = nationalHolidays.includes(dateStr);
+
+                        let cell = document.createElement('div');
+                        cell.className = 'day-cell';
+                        if (isWeekend || isHoliday) { cell.style.backgroundColor = '#fff0f2'; } 
+
+                        cell.innerHTML = `
+                            <div class="day-header ${isToday ? 'today' : ''}">${displayDate}</div>
+                            <div class="task-list" id="tasks-${dateStr}" style="flex-grow:1; overflow:hidden;"></div>
+                            <div class="add-task-btn" onclick="openModal('${dateStr}')">+ 新增</div>
+                        `;
+                        gridDiv.appendChild(cell);
+                    }
+                    area.appendChild(gridDiv);
+                }
+                injectTasksIntoGrid(startOfViewWeek, totalDays);
+
+            } else if (calendarViewMode === 'month') {
+                let year = currentViewDate.getFullYear();
+                let month = currentViewDate.getMonth();
+                document.getElementById('calendarViewTitle').innerText = `📅 行事曆 (${year}年 ${month + 1}月)`;
+
+                let firstDayOfMonth = new Date(year, month, 1);
+                let startDayOfWeek = firstDayOfMonth.getDay(); 
+                if (startDayOfWeek === 0) startDayOfWeek = 7; 
+
+                let startGridDate = new Date(firstDayOfMonth);
+                startGridDate.setDate(startGridDate.getDate() - (startDayOfWeek - 1)); 
+
+                let titleDiv = document.createElement('div');
+                titleDiv.className = 'week-title';
+                titleDiv.innerText = `▼ 當月完整檢視`;
+                area.appendChild(titleDiv);
+
+                let gridDiv = document.createElement('div');
+                gridDiv.className = 'calendar-grid';
+
+                for (let i = 0; i < 42; i++) {
+                    let currentDay = new Date(startGridDate);
+                    currentDay.setDate(currentDay.getDate() + i);
+                    let dateStr = `${currentDay.getFullYear()}-${String(currentDay.getMonth()+1).padStart(2,'0')}-${String(currentDay.getDate()).padStart(2,'0')}`;
+
+                    let displayDate = `${currentDay.getMonth()+1}/${currentDay.getDate()} (${weekDays[currentDay.getDay()]})`;
+
+                    let isToday = (realToday === currentDay.toDateString());
+                    let isWeekend = (currentDay.getDay() === 0 || currentDay.getDay() === 6);
+                    let isHoliday = nationalHolidays.includes(dateStr);
+                    let isCurrentMonth = currentDay.getMonth() === month;
+
+                    let cell = document.createElement('div');
+                    cell.className = 'day-cell';
+                    if (!isCurrentMonth) {
+                        cell.style.opacity = '0.4';
+                        cell.style.background = '#f7fafc';
+                    } else if (isWeekend || isHoliday) {
+                        cell.style.backgroundColor = '#fff0f2';
+                    }
+
+                    cell.innerHTML = `
+                        <div class="day-header ${isToday ? 'today' : ''}">${displayDate}</div>
+                        <div class="task-list" id="tasks-${dateStr}" style="flex-grow:1; overflow:hidden;"></div>
+                        <div class="add-task-btn" onclick="openModal('${dateStr}')">+ 新增</div>
+                    `;
+                    gridDiv.appendChild(cell);
+                }
+                area.appendChild(gridDiv);
+                injectTasksIntoGrid(startGridDate, 42);
+            }
+        }
+        window.renderCalendar = renderCalendar;
+
+        function injectTasksIntoGrid(startDateObj, totalDaysSpan) {
+            window.calendarTasks.forEach((task) => {
+                let startTS = new Date(task.startDate + 'T00:00:00').getTime();
+                let endTS = new Date(task.endDate + 'T00:00:00').getTime();
+                let isMultiDay = task.startDate !== task.endDate;
+
+                for (let i = 0; i < totalDaysSpan; i++) {
+                    let d = new Date(startDateObj);
+                    d.setDate(d.getDate() + i);
+                    let dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+                    let currentCellTS = new Date(dateStr + 'T00:00:00').getTime();
+
+                    if (currentCellTS >= startTS && currentCellTS <= endTS) {
+                        let taskContainer = document.getElementById(`tasks-${dateStr}`);
+                        if (taskContainer) {
+                            let tDiv = document.createElement('div'); 
+                            tDiv.className = `cal-task ${isMultiDay ? 'multi-day' : ''}`;
+                            tDiv.onclick = (e) => { e.stopPropagation(); openModifyModal(task.id); };
+                            
+                            let timeHTML = task.time ? `<span class="cal-time">⏰ ${escapeHTML(task.time)}</span>` : '';
+                            let multiSuffix = isMultiDay ? ` <span style="opacity:0.6;font-size:9px;">(連)</span>` : '';
+
+                            let delBtn = document.createElement('button');
+                            delBtn.className = 'del-task';
+                            delBtn.innerText = '✖';
+                            delBtn.onclick = (e) => { e.stopPropagation(); deleteTaskById(task.id); };
+
+                            tDiv.innerHTML = `${timeHTML}${escapeHTML(task.title)}${multiSuffix}`;
+                            tDiv.prepend(delBtn);
+                            taskContainer.appendChild(tDiv);
+                        }
+                    }
+                }
+            });
+        }
+        
+        function openModal(dateStr) {
+            document.getElementById('editingTaskId').value = ''; 
+            document.getElementById('taskStartDate').value = dateStr; 
+            document.getElementById('taskEndDate').value = dateStr; 
+            document.getElementById('modalDateTitle').innerText = `📅 新增行程排程`;
+            document.getElementById('taskTitle').value = ''; 
+            document.getElementById('taskTime').value = '';
+            document.getElementById('taskReminderOffset').value = '0'; 
+            document.getElementById('taskReminderTime').value = '';
+            document.getElementById('taskModal').style.display = 'flex';
+        }
+
+        function openModifyModal(taskId) {
+            let task = window.calendarTasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            document.getElementById('editingTaskId').value = task.id; 
+            document.getElementById('taskStartDate').value = task.startDate; 
+            document.getElementById('taskEndDate').value = task.endDate; 
+            document.getElementById('modalDateTitle').innerText = `✏️ 修改行程排程`;
+            document.getElementById('taskTitle').value = task.title; 
+            document.getElementById('taskTime').value = task.time || '';
+            
+            if (task.reminderTimestamp) {
+                let rDate = new Date(task.reminderTimestamp);
+                let sDate = new Date(task.startDate + 'T00:00:00');
+                let diffDays = Math.round((sDate - rDate) / (1000 * 60 * 60 * 24));
+                document.getElementById('taskReminderOffset').value = diffDays >= 0 ? diffDays : 0;
+                document.getElementById('taskReminderTime').value = `${String(rDate.getHours()).padStart(2,'0')}:${String(rDate.getMinutes()).padStart(2,'0')}`;
+            } else {
+                document.getElementById('taskReminderOffset').value = '0'; 
+                document.getElementById('taskReminderTime').value = '';
+            }
+            document.getElementById('taskModal').style.display = 'flex';
+        }
+
+        function closeModal() { document.getElementById('taskModal').style.display = 'none'; }
+        
+        async function saveTask() {
+            let targetId = document.getElementById('editingTaskId').value;
+            let startDate = document.getElementById('taskStartDate').value;
+            let endDate = document.getElementById('taskEndDate').value;
+            let title = document.getElementById('taskTitle').value; 
+            let time = document.getElementById('taskTime').value; 
+            let offset = parseInt(document.getElementById('taskReminderOffset').value);
+            let reminderTime = document.getElementById('taskReminderTime').value;
+            
+            if(!startDate || !endDate) { alert("請填寫完整的開始與結束日期！"); return; }
+            if(new Date(startDate) > new Date(endDate)) { alert("開始日期不能大於結束日期喔！"); return; }
+            if(!title.trim()) { alert("請輸入行程內容！"); return; }
+            
+            let reminderTimestamp = null;
+            if (reminderTime) {
+                let targetDate = new Date(startDate + 'T00:00:00'); 
+                targetDate.setDate(targetDate.getDate() - offset);
+                reminderTimestamp = new Date(`${targetDate.getFullYear()}-${String(targetDate.getMonth()+1).padStart(2,'0')}-${String(targetDate.getDate()).padStart(2,'0')}T${reminderTime}`).getTime();
+            }
+            
+            if (targetId) {
+                let taskIndex = window.calendarTasks.findIndex(t => t.id === targetId);
+                if (taskIndex !== -1) {
+                    window.calendarTasks[taskIndex].startDate = startDate;
+                    window.calendarTasks[taskIndex].endDate = endDate;
+                    window.calendarTasks[taskIndex].title = title;
+                    window.calendarTasks[taskIndex].time = time || '';
+                    window.calendarTasks[taskIndex].reminderTimestamp = reminderTimestamp;
+                    window.calendarTasks[taskIndex].isDismissed = false; 
+                }
+            } else {
+                window.calendarTasks.push({ 
+                    id: 'task-' + Date.now() + Math.random(), 
+                    startDate: startDate,
+                    endDate: endDate,
+                    title: title, 
+                    time: time || '', 
+                    reminderTimestamp: reminderTimestamp, 
+                    isDismissed: false 
+                });
+            }
+            
+            await window.persistAllData(); 
+            closeModal(); 
+            renderCalendar();
+        }
+        
+        async function deleteTaskById(taskId) {
+            if(confirm("確定刪除此排程嗎？")) {
+                let toastEl = document.getElementById(`toast-${taskId}`); if (toastEl) toastEl.remove();
+                window.calendarTasks = window.calendarTasks.filter(t => t.id !== taskId);
+                await window.persistAllData(); 
+                renderCalendar();
+            }
+        }
+
+        // ====== 📝 智慧便利貼管理核心 ======
+        function renderNotes() {
+            const container = document.getElementById('notesContainer'); const showDone = document.getElementById('showDoneInput').checked; container.innerHTML = '';
+            window.notes.forEach((note) => {
+                if (note.isDone && !showDone) return;
+                let noteDiv = document.createElement('div'); noteDiv.className = `note ${note.isUrgent ? 'urgent' : ''} ${note.isDone ? 'done' : ''}`;
+                let urgentBadge = note.isUrgent ? `<span style="background:#f44336; color:white; font-size:11px; padding:2px 6px; border-radius:3px; font-weight:bold; margin-left:5px;">🚨 急件</span>` : ``;
+                let reminderHTML = note.reminderTime ? `<span style="color:#d32f2f; font-weight:bold;">🔔 ${escapeHTML(new Date(note.reminderTime).toLocaleString())}</span>` : `<span></span>`;
+                
+                noteDiv.onclick = () => openNoteModifyMode(note.id);
+
+                noteDiv.innerHTML = `
+                    <div class="note-header">
+                        <div>
+                            <input type="checkbox" class="done-checkbox" ${note.isDone ? 'checked' : ''} 
+                                onclick="event.stopPropagation(); toggleDoneById('${note.id}', this.checked)">
+                            ${urgentBadge}
+                        </div>
+                        <button class="delete-btn" onclick="event.stopPropagation(); deleteNoteById('${note.id}')">🗑️</button>
+                    </div>
+                    <p class="note-text">${escapeHTML(note.text)}</p>
+                    <div class="note-meta"><span>使用日期: ${escapeHTML(note.usedDate)}</span>${reminderHTML}</div>
+                `;
+                container.appendChild(noteDiv);
+            });
+        }
+        window.renderNotes = renderNotes;
+
+        function openNoteModifyMode(noteId) {
+            let note = window.notes.find(n => n.id === noteId);
+            if (!note) return;
+
+            document.getElementById('editingNoteId').value = note.id;
+            document.getElementById('noteInput').value = note.text;
+            document.getElementById('urgentInput').checked = note.isUrgent;
+            
+            if (note.reminderTime) {
+                let d = new Date(note.reminderTime);
+                let tzOffset = d.getTimezoneOffset() * 60000;
+                let localISOTime = (new Date(d.getTime() - tzOffset)).toISOString().slice(0, 16);
+                document.getElementById('reminderInput').value = localISOTime;
+            } else {
+                document.getElementById('reminderInput').value = '';
+            }
+
+            document.getElementById('btnSaveNote').innerText = '💾 儲存修改內容';
+            document.getElementById('btnSaveNote').style.background = '#2b6cb0';
+            document.getElementById('btnCancelNoteEdit').style.display = 'block';
+            document.getElementById('tabSticky').scrollTop = 0;
+        }
+
+        function clearNoteInput() {
+            document.getElementById('editingNoteId').value = '';
+            document.getElementById('noteInput').value = '';
+            document.getElementById('urgentInput').checked = false;
+            document.getElementById('reminderInput').value = '';
+            
+            document.getElementById('btnSaveNote').innerText = '新增便利貼';
+            document.getElementById('btnSaveNote').style.background = '#0066cc';
+            document.getElementById('btnCancelNoteEdit').style.display = 'none';
+        }
+
+        async function addOrUpdateNote() {
+            let targetId = document.getElementById('editingNoteId').value;
+            let text = document.getElementById('noteInput').value; 
+            let reminder = document.getElementById('reminderInput').value; 
+            let isUrgent = document.getElementById('urgentInput').checked;
+            
+            if (!text.trim()) { alert("請輸入便利貼內容！"); return; }
+            
+            let reminderTime = reminder ? new Date(reminder).getTime() : null;
+            let dateStr = new Date().toLocaleDateString('zh-TW') + " " + new Date().toLocaleTimeString('zh-TW', {hour: '2-digit', minute:'2-digit'});
+
+            if (targetId) {
+                let noteIndex = window.notes.findIndex(n => n.id === targetId);
+                if (noteIndex !== -1) {
+                    window.notes[noteIndex].text = text;
+                    window.notes[noteIndex].reminderTime = reminderTime;
+                    window.notes[noteIndex].isUrgent = isUrgent;
+                    window.notes[noteIndex].usedDate = dateStr;
+                    window.notes[noteIndex].isDismissed = false;
+                }
+            } else {
+                window.notes.unshift({ 
+                    id: 'note-' + Date.now() + Math.random(), 
+                    text: text, 
+                    usedDate: dateStr, 
+                    reminderTime: reminderTime, 
+                    isDismissed: false, 
+                    isUrgent: isUrgent, 
+                    isDone: false 
+                });
+            }
+            
+            await window.persistAllData(); 
+            clearNoteInput(); 
+            renderNotes();
+        }
+
+        async function toggleDoneById(noteId, isChecked) { 
+            let note = window.notes.find(n => n.id === noteId);
+            if(note) note.isDone = isChecked;
+            await window.persistAllData(); 
+            renderNotes(); 
+        }
+
+        async function deleteNoteById(noteId) {
+            if(confirm("確定永久刪除此便利貼嗎？")) {
+                let toastEl = document.getElementById(`toast-${noteId}`); if (toastEl) toastEl.remove();
+                window.notes = window.notes.filter(n => n.id !== noteId);
+                await window.persistAllData(); 
+                if (document.getElementById('editingNoteId').value === noteId) clearNoteInput();
+                renderNotes();
+            }
+        }
+
+        // ====== 📓 會議筆記本 (純文字：日期 + 標題 + 大綱 + 內容) ======
+        function renderMeetingNotes() {
+            const container = document.getElementById('notebookListContainer');
+            container.innerHTML = '';
+            if (window.meetingNotes.length === 0) {
+                container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">目前沒有任何會議筆記</p>`;
+                return;
+            }
+            window.meetingNotes.forEach((note, index) => {
+                let div = document.createElement('div');
+                div.className = 'notebook-item';
+                div.onclick = () => openNoteEditor(index);
+
+                let dateText = note.meetingDate || getTodayDateStr();
+                let outlineText = (note.outline || '').trim();
+                let contentText = (note.content || '').trim();
+                let previewText = contentText
+                    ? contentText.replace(/\n/g, ' ').substring(0, 60) + (contentText.length > 60 ? '...' : '')
+                    : '（無會議內容）';
+
+                let outlineHTML = outlineText
+                    ? `<div class="nb-outline"><strong>大綱：</strong>${escapeHTML(outlineText)}</div>`
+                    : '';
+
+                div.innerHTML = `
+                    <div class="nb-header">
+                        <div class="nb-title">📓 ${escapeHTML(note.title || '未命名會議')}</div>
+                        <button class="delete-btn" onclick="event.stopPropagation(); deleteMeetingNote(${index})">🗑️</button>
+                    </div>
+                    <div class="nb-date">📅 會議日期：${escapeHTML(dateText)}</div>
+                    ${outlineHTML}
+                    <div class="nb-preview">${escapeHTML(previewText)}</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        window.renderMeetingNotes = renderMeetingNotes;
+
+        function openNoteEditor(index) {
+            document.getElementById('notebookListView').style.display = 'none';
+            document.getElementById('notebookEditView').style.display = 'flex';
+            if (index === -1) {
+                currentEditingNoteIndex = -1;
+                document.getElementById('nbDateInput').value = getTodayDateStr();
+                document.getElementById('nbTitleInput').value = '';
+                document.getElementById('nbOutlineInput').value = '';
+                document.getElementById('nbContentInput').value = '';
+            } else {
+                currentEditingNoteIndex = index;
+                const item = window.meetingNotes[index];
+                document.getElementById('nbDateInput').value = item.meetingDate || getTodayDateStr();
+                document.getElementById('nbTitleInput').value = item.title || '';
+                document.getElementById('nbOutlineInput').value = item.outline || '';
+                document.getElementById('nbContentInput').value = item.content || '';
+            }
+        }
+
+        function closeNoteEditor() {
+            document.getElementById('notebookEditView').style.display = 'none';
+            document.getElementById('notebookListView').style.display = 'flex';
+        }
+
+        async function saveMeetingNote() {
+            let meetingDate = document.getElementById('nbDateInput').value || getTodayDateStr();
+            let title = document.getElementById('nbTitleInput').value.trim() || '未命名會議';
+            let outline = document.getElementById('nbOutlineInput').value;
+            let content = document.getElementById('nbContentInput').value;
+
+            const record = {
+                meetingDate: meetingDate,
+                title: title,
+                outline: outline,
+                content: content
+            };
+
+            if (currentEditingNoteIndex === -1) {
+                window.meetingNotes.unshift(record);
+            } else {
+                window.meetingNotes[currentEditingNoteIndex] = record;
+            }
+            await window.persistAllData();
+            closeNoteEditor();
+            renderMeetingNotes();
+        }
+
+        async function deleteMeetingNote(index) {
+            if (confirm("確定刪除此會議筆記嗎？")) {
+                window.meetingNotes.splice(index, 1);
+                await window.persistAllData();
+                renderMeetingNotes();
+            }
+        }
+
+        function checkAndTriggerReminders() {
+            let nowTime = new Date().getTime();
+            window.calendarTasks.forEach((task) => {
+                if (task.reminderTimestamp && !task.isDismissed && nowTime >= task.reminderTimestamp) {
+                    showNotificationToast(task.id, 'cal', `行程預警通知 (主行程日: ${task.startDate})`, task.title);
+                }
+            });
+            window.notes.forEach((note) => {
+                if (!note.isDone && note.reminderTime && !note.isDismissed && nowTime >= note.reminderTime) {
+                    showNotificationToast(note.id, 'note', `智慧便利貼時效提醒`, note.text);
+                }
+            });
+        }
+        window.checkAndTriggerReminders = checkAndTriggerReminders;
+
+        window.addEventListener('resize', renderCalendar);
+        setInterval(checkAndTriggerReminders, 10000);
+        
+        // 初始啟動
+        switchCalendarView(calendarViewMode); renderNotes(); checkAndTriggerReminders(); 
+    </script>
+</body>
+</html>
