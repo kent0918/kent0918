@@ -92,17 +92,38 @@
         button.secondary-btn:hover { background: #edf2f7; }
         .btn-outline { background: white; border: 1px solid #cbd5e0; color: #2d3748; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; }
         .editor-actions { display: flex; gap: 10px; margin-top: 8px; }
-        .board-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .board-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;}
+
+        /* 便利貼勾選分享工具列 */
+        .share-toolbar { display: none; background: #edf2f7; border: 1px solid #cbd5e0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; flex-direction: column; gap: 8px; flex-shrink: 0; }
+        .share-toolbar.active { display: flex; }
+        .share-toolbar-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: bold; color: #2d3748; }
+        .share-toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-share-line { background: #06c755; color: white; border: none; padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+        .btn-share-line:hover { background: #05b04b; }
+        .btn-share-sys { background: #2b6cb0; color: white; border: none; padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+        .btn-share-sys:hover { background: #2c5282; }
+        .btn-share-copy { background: #ffffff; color: #2d3748; border: 1px solid #cbd5e0; padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+        .btn-share-copy:hover { background: #f7fafc; }
+        .btn-mini-link { background: none; border: none; color: #0066cc; font-size: 12px; font-weight: bold; cursor: pointer; padding: 2px 4px; }
+        .btn-mini-link:hover { text-decoration: underline; }
         
         /* 便利貼卡片樣式 */
-        .note { background: #fff59d; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 2px 2px 8px rgba(0,0,0,0.1); position: relative; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;}
+        .note { background: #fff59d; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 2px 2px 8px rgba(0,0,0,0.1); position: relative; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s, outline 0.15s;}
         .note:hover { transform: translateY(-2px); box-shadow: 2px 5px 12px rgba(0,0,0,0.15); background: #fff9c4;}
         .note.urgent { background: #ffcdd2; border-left: 4px solid #f44336; } 
         .note.urgent:hover { background: #ffebee; }
-        .note.done { background: #e0e0e0; opacity: 0.7; } 
-        .note-header { display: flex; justify-content: space-between; margin-bottom: 8px; align-items: center;}
-        .done-checkbox { transform: scale(1.3); cursor: pointer; width: 18px; height: 18px;}
-        .delete-btn { background: none; border: none; color: #999; cursor: pointer; font-size: 14px;}
+        .note.done { background: #e0e0e0; opacity: 0.7; }
+        .note.selected-share { outline: 2.5px solid #0066cc; box-shadow: 0 0 0 3px rgba(0,102,204,0.18); }
+        .note-header { display: flex; justify-content: space-between; margin-bottom: 8px; align-items: center; gap: 8px;}
+        .note-header-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .share-select-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: bold; color: #2d3748; background: rgba(255,255,255,0.65); padding: 2px 7px; border-radius: 5px; cursor: pointer; }
+        .share-checkbox { width: 16px; height: 16px; cursor: pointer; margin: 0; }
+        .done-checkbox { transform: scale(1.25); cursor: pointer; width: 17px; height: 17px; margin: 0;}
+        .note-header-right { display: flex; align-items: center; gap: 4px; }
+        .card-share-btn { background: rgba(255,255,255,0.7); border: 1px solid rgba(0,0,0,0.12); color: #2d3748; cursor: pointer; font-size: 12px; padding: 3px 7px; border-radius: 5px; font-weight: bold; }
+        .card-share-btn:hover { background: #ffffff; color: #0066cc; }
+        .delete-btn { background: none; border: none; color: #999; cursor: pointer; font-size: 14px; padding: 2px 5px;}
         .delete-btn:hover { color: red; }
         .note-text { margin: 0 0 10px 0; white-space: pre-wrap; line-height: 1.5; color: #333;}
         .note.done .note-text { text-decoration: line-through; color: #666; }
@@ -213,10 +234,28 @@
                     <button class="primary-btn" id="btnSaveNote" onclick="addOrUpdateNote()">新增便利貼</button>
                     <button class="secondary-btn" id="btnCancelNoteEdit" onclick="clearNoteInput()" style="display: none;">取消編輯</button>
                 </div>
+
                 <div class="board-header">
                     <span style="font-weight: bold; color: #555;">進行中事項</span>
-                    <label style="font-size: 14px; cursor: pointer; color: #0066cc;"><input type="checkbox" id="showDoneInput" onchange="renderNotes()"> 顯示已處理</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <button type="button" class="btn-mini-link" id="btnSelectAllVisible" onclick="toggleSelectAllVisibleNotes()">☑️ 全選顯示中</button>
+                        <label style="font-size: 14px; cursor: pointer; color: #0066cc;"><input type="checkbox" id="showDoneInput" onchange="renderNotes()"> 顯示已處理</label>
+                    </div>
                 </div>
+
+                <!-- 勾選後出現的批次分享工具列 -->
+                <div id="shareSelectionBar" class="share-toolbar">
+                    <div class="share-toolbar-top">
+                        <span id="selectedShareCountText">已勾選 0 則便利貼</span>
+                        <button type="button" class="btn-mini-link" onclick="clearSelectedShareNotes()">清除勾選</button>
+                    </div>
+                    <div class="share-toolbar-actions">
+                        <button type="button" class="btn-share-line" onclick="shareSelectedToLine()">💬 分享至 LINE</button>
+                        <button type="button" class="btn-share-sys" onclick="shareSelectedSystem()">📲 分享至其他裝置／雲端</button>
+                        <button type="button" class="btn-share-copy" onclick="copySelectedNotesText()">📋 複製文字</button>
+                    </div>
+                </div>
+
                 <div id="notesContainer"></div>
             </div>
 
@@ -465,6 +504,9 @@
         window.calendarTasks = JSON.parse(localStorage.getItem('myCalendarTasks')) || [];
         window.notes = JSON.parse(localStorage.getItem('myStickyNotes')) || [];
         window.meetingNotes = JSON.parse(localStorage.getItem('myMeetingNotes')) || [];
+
+        // 存放已勾選要分享的便利貼 ID（僅存在目前工作階段，不同步到雲端）
+        let selectedShareNoteIds = new Set();
 
         function normalizeAllCollections() {
             window.calendarTasks.forEach(t => {
@@ -850,25 +892,217 @@
             }
         }
 
-        // ====== 📝 智慧便利貼管理核心 ======
+        // ====== 📝 智慧便利貼管理核心 + 勾選分享功能 ======
+        function pruneDeletedShareSelection() {
+            const existingIds = new Set(window.notes.map(n => n.id));
+            selectedShareNoteIds.forEach(id => {
+                if (!existingIds.has(id)) {
+                    selectedShareNoteIds.delete(id);
+                }
+            });
+        }
+
+        function updateShareToolbar() {
+            pruneDeletedShareSelection();
+            const bar = document.getElementById('shareSelectionBar');
+            const countText = document.getElementById('selectedShareCountText');
+            const count = selectedShareNoteIds.size;
+
+            if (count > 0) {
+                bar.classList.add('active');
+                countText.textContent = `已勾選 ${count} 則便利貼`;
+            } else {
+                bar.classList.remove('active');
+                countText.textContent = '已勾選 0 則便利貼';
+            }
+        }
+
+        function toggleNoteShareSelection(noteId, isChecked) {
+            if (isChecked) {
+                selectedShareNoteIds.add(noteId);
+            } else {
+                selectedShareNoteIds.delete(noteId);
+            }
+            updateShareToolbar();
+            renderNotes();
+        }
+
+        function clearSelectedShareNotes() {
+            selectedShareNoteIds.clear();
+            updateShareToolbar();
+            renderNotes();
+        }
+
+        function toggleSelectAllVisibleNotes() {
+            const showDone = document.getElementById('showDoneInput').checked;
+            const visibleNotes = window.notes.filter(n => showDone || !n.isDone);
+            if (visibleNotes.length === 0) return;
+
+            const allSelected = visibleNotes.every(n => selectedShareNoteIds.has(n.id));
+            if (allSelected) {
+                visibleNotes.forEach(n => selectedShareNoteIds.delete(n.id));
+            } else {
+                visibleNotes.forEach(n => selectedShareNoteIds.add(n.id));
+            }
+            updateShareToolbar();
+            renderNotes();
+        }
+
+        function formatSingleNoteForShare(note, index = null) {
+            const prefix = index !== null ? `【${index + 1}】` : '📝 ';
+            const statusTag = note.isUrgent ? '🚨急件 ' : (note.isDone ? '✅已處理 ' : '');
+            const lines = [`${prefix}${statusTag}${note.text.trim()}`];
+            if (note.reminderTime) {
+                lines.push(`⏰ 提醒：${new Date(note.reminderTime).toLocaleString('zh-TW')}`);
+            }
+            return lines.join('\n');
+        }
+
+        function buildSharePayload(noteList) {
+            if (!noteList || noteList.length === 0) return '';
+            if (noteList.length === 1) {
+                return formatSingleNoteForShare(noteList[0], null);
+            }
+            const header = `📝 便利貼清單（共 ${noteList.length} 則）`;
+            const body = noteList.map((n, idx) => formatSingleNoteForShare(n, idx)).join('\n----------------------\n');
+            return `${header}\n${body}`;
+        }
+
+        function getSelectedNotesInOrder() {
+            return window.notes.filter(n => selectedShareNoteIds.has(n.id));
+        }
+
+        async function copyTextToClipboard(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+            const tempArea = document.createElement('textarea');
+            tempArea.value = text;
+            tempArea.style.position = 'fixed';
+            tempArea.style.opacity = '0';
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(tempArea);
+            return ok;
+        }
+
+        function shareNotesToLineByList(noteList) {
+            if (!noteList || noteList.length === 0) {
+                alert("請先勾選要分享的便利貼！");
+                return;
+            }
+            const shareText = buildSharePayload(noteList);
+            // LINE 文字分享網址（若內容過長先複製一份備用）
+            if (shareText.length > 1800) {
+                copyTextToClipboard(shareText);
+                alert("內容較長，已先幫你複製完整文字至剪貼簿，接下來將開啟 LINE。");
+            }
+            const lineUrl = `https://line.me/R/msg/text/?${encodeURIComponent(shareText)}`;
+            window.open(lineUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function shareSelectedToLine() {
+            shareNotesToLineByList(getSelectedNotesInOrder());
+        }
+
+        async function shareNotesSystemByList(noteList) {
+            if (!noteList || noteList.length === 0) {
+                alert("請先勾選要分享的便利貼！");
+                return;
+            }
+            const shareText = buildSharePayload(noteList);
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: '智慧便利貼分享',
+                        text: shareText
+                    });
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            // 桌機或不支援原生分享選單時的備援：複製文字並詢問是否開啟 LINE
+            try {
+                await copyTextToClipboard(shareText);
+                if (confirm("目前已將便利貼內容複製到剪貼簿，可直接貼上至其他裝置或雲端筆記。是否順便開啟 LINE？")) {
+                    const lineUrl = `https://line.me/R/msg/text/?${encodeURIComponent(shareText)}`;
+                    window.open(lineUrl, '_blank', 'noopener,noreferrer');
+                }
+            } catch (e) {
+                alert("無法自動複製，請手動複製以下內容：\n\n" + shareText);
+            }
+        }
+
+        function shareSelectedSystem() {
+            shareNotesSystemByList(getSelectedNotesInOrder());
+        }
+
+        async function copySelectedNotesText() {
+            const list = getSelectedNotesInOrder();
+            if (list.length === 0) {
+                alert("請先勾選要複製的便利貼！");
+                return;
+            }
+            const shareText = buildSharePayload(list);
+            try {
+                await copyTextToClipboard(shareText);
+                alert(`📋 已複製 ${list.length} 則便利貼內容！`);
+            } catch (e) {
+                alert("複製失敗，請重試。");
+            }
+        }
+
+        function shareSingleNote(noteId, channel = 'system') {
+            const target = window.notes.find(n => n.id === noteId);
+            if (!target) return;
+            if (channel === 'line') {
+                shareNotesToLineByList([target]);
+            } else {
+                shareNotesSystemByList([target]);
+            }
+        }
+
         function renderNotes() {
-            const container = document.getElementById('notesContainer'); const showDone = document.getElementById('showDoneInput').checked; container.innerHTML = '';
+            pruneDeletedShareSelection();
+            updateShareToolbar();
+
+            const container = document.getElementById('notesContainer');
+            const showDone = document.getElementById('showDoneInput').checked;
+            container.innerHTML = '';
+
             window.notes.forEach((note) => {
                 if (note.isDone && !showDone) return;
-                let noteDiv = document.createElement('div'); noteDiv.className = `note ${note.isUrgent ? 'urgent' : ''} ${note.isDone ? 'done' : ''}`;
-                let urgentBadge = note.isUrgent ? `<span style="background:#f44336; color:white; font-size:11px; padding:2px 6px; border-radius:3px; font-weight:bold; margin-left:5px;">🚨 急件</span>` : ``;
+                const isSelectedForShare = selectedShareNoteIds.has(note.id);
+
+                let noteDiv = document.createElement('div');
+                noteDiv.className = `note ${note.isUrgent ? 'urgent' : ''} ${note.isDone ? 'done' : ''} ${isSelectedForShare ? 'selected-share' : ''}`;
+                let urgentBadge = note.isUrgent ? `<span style="background:#f44336; color:white; font-size:11px; padding:2px 6px; border-radius:3px; font-weight:bold;">🚨 急件</span>` : ``;
                 let reminderHTML = note.reminderTime ? `<span style="color:#d32f2f; font-weight:bold;">🔔 ${escapeHTML(new Date(note.reminderTime).toLocaleString())}</span>` : `<span></span>`;
                 
                 noteDiv.onclick = () => openNoteModifyMode(note.id);
 
                 noteDiv.innerHTML = `
                     <div class="note-header">
-                        <div>
-                            <input type="checkbox" class="done-checkbox" ${note.isDone ? 'checked' : ''} 
+                        <div class="note-header-left">
+                            <label class="share-select-label" onclick="event.stopPropagation();">
+                                <input type="checkbox" class="share-checkbox" ${isSelectedForShare ? 'checked' : ''}
+                                    onchange="toggleNoteShareSelection('${note.id}', this.checked)">
+                                <span>分享</span>
+                            </label>
+                            <input type="checkbox" class="done-checkbox" title="標記已處理" ${note.isDone ? 'checked' : ''} 
                                 onclick="event.stopPropagation(); toggleDoneById('${note.id}', this.checked)">
                             ${urgentBadge}
                         </div>
-                        <button class="delete-btn" onclick="event.stopPropagation(); deleteNoteById('${note.id}')">🗑️</button>
+                        <div class="note-header-right">
+                            <button type="button" class="card-share-btn" title="分享至 LINE" onclick="event.stopPropagation(); shareSingleNote('${note.id}', 'line')">LINE</button>
+                            <button type="button" class="card-share-btn" title="分享至其他裝置／雲端" onclick="event.stopPropagation(); shareSingleNote('${note.id}', 'system')">📤</button>
+                            <button type="button" class="delete-btn" title="刪除便利貼" onclick="event.stopPropagation(); deleteNoteById('${note.id}')">🗑️</button>
+                        </div>
                     </div>
                     <p class="note-text">${escapeHTML(note.text)}</p>
                     <div class="note-meta"><span>使用日期: ${escapeHTML(note.usedDate)}</span>${reminderHTML}</div>
@@ -958,6 +1192,7 @@
 
         async function deleteNoteById(noteId) {
             if(confirm("確定永久刪除此便利貼嗎？")) {
+                selectedShareNoteIds.delete(noteId);
                 let toastEl = document.getElementById(`toast-${noteId}`); if (toastEl) toastEl.remove();
                 window.notes = window.notes.filter(n => n.id !== noteId);
                 await window.persistAllData(); 
