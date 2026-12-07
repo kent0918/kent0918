@@ -33,6 +33,7 @@
         .badge-cal { background: #0066cc; }
         .badge-note { background: #f59e0b; }
         .badge-nb { background: #10b981; }
+        .badge-notice { background: #7c3aed; }
 
         /* 主程式雙欄佈局 */
         .app-container { display: flex; flex-grow: 1; gap: 20px; overflow: hidden; width: 100%; flex: 1; min-height: 0; }
@@ -76,8 +77,8 @@
         .add-task-btn:hover { background: #e9ecef; }
 
         /* 頁籤系統 */
-        .tabs { display: flex; border-bottom: 2px solid #ccc; margin-bottom: 15px; flex-shrink: 0;}
-        .tab-btn { background: none; border: none; padding: 10px 15px; font-size: 15px; cursor: pointer; color: #666; border-radius: 8px 8px 0 0; margin-bottom: -2px; font-weight: bold;}
+        .tabs { display: flex; border-bottom: 2px solid #ccc; margin-bottom: 15px; flex-shrink: 0; flex-wrap: wrap; gap: 2px;}
+        .tab-btn { background: none; border: none; padding: 9px 12px; font-size: 14px; cursor: pointer; color: #666; border-radius: 8px 8px 0 0; margin-bottom: -2px; font-weight: bold; white-space: nowrap;}
         .tab-btn.active { background: #0066cc; color: white; border: 2px solid #0066cc; border-bottom: none; }
         .tab-content { display: none; flex-direction: column; flex-grow: 1; overflow-y: auto;}
         .tab-content.active { display: flex; }
@@ -140,6 +141,19 @@
         .editor-view { display: none; flex-direction: column; gap: 10px; height: 100%;}
         .field-label { font-size: 12px; font-weight: bold; color: #4a5568; margin-bottom: 4px; display: block; }
 
+        /* 🛠️ 施工通知單樣式 */
+        .notice-form-card { background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; flex-shrink: 0; }
+        .notice-date-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .notice-date-row input[type="date"] { flex: 1; min-width: 130px; }
+        .single-day-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: bold; color: #4a5568; cursor: pointer; user-select: none; }
+        .notice-card { background: #ffffff; border: 1px solid #d6bcfa; border-left: 4px solid #7c3aed; border-radius: 8px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+        .notice-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(124,58,237,0.12); }
+        .notice-card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .notice-area { font-weight: bold; font-size: 15px; color: #4c1d95; }
+        .notice-meta-grid { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #2d3748; margin-bottom: 8px; }
+        .notice-badge-period { display: inline-block; background: #ede9fe; color: #5b21b6; font-size: 11px; font-weight: bold; padding: 2px 7px; border-radius: 4px; margin-left: 6px; }
+        .notice-remark { font-size: 13px; color: #4a5568; background: #faf5ff; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; line-height: 1.45; }
+
         /* 彈出彈窗 */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;}
         .modal { background: white; padding: 25px; border-radius: 10px; width: 90%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;}
@@ -176,7 +190,7 @@
 
     <div class="top-bar">
         <div class="search-wrapper">
-            <input type="text" id="globalSearchInput" class="search-input" placeholder="🔍 輸入關鍵字，一鍵搜穿行事曆、便利貼、會議筆記本..." oninput="performGlobalSearch()">
+            <input type="text" id="globalSearchInput" class="search-input" placeholder="🔍 輸入關鍵字，一鍵搜穿行事曆、便利貼、會議筆記本、施工通知單..." oninput="performGlobalSearch()">
             <div id="searchResultsPanel" class="search-results-box"></div>
         </div>
 
@@ -217,6 +231,7 @@
             <div class="tabs">
                 <button class="tab-btn active" id="btnTabSticky" onclick="switchTab('sticky')">📝 智慧便利貼</button>
                 <button class="tab-btn" id="btnTabNotebook" onclick="switchTab('notebook')">📓 會議筆記本</button>
+                <button class="tab-btn" id="btnTabNotice" onclick="switchTab('notice')">🛠️ 施工通知單</button>
             </div>
 
             <!-- 頁籤 1：智慧便利貼區域 -->
@@ -292,6 +307,52 @@
                         <button class="primary-btn" style="flex: 2;" onclick="saveMeetingNote()">💾 儲存筆記</button>
                     </div>
                 </div>
+            </div>
+
+            <!-- 頁籤 3：施工通知單區域 (發放日期 + 施工區域 + 施工日期單日/區間 + 備註) -->
+            <div id="tabNotice" class="tab-content">
+                <div class="notice-form-card">
+                    <input type="hidden" id="editingNoticeId" value="">
+
+                    <div>
+                        <label class="field-label" for="noticeIssueDate">📤 發放日期</label>
+                        <input type="date" id="noticeIssueDate" style="width: 100%;">
+                    </div>
+
+                    <div>
+                        <label class="field-label" for="noticeArea">📍 施工區域</label>
+                        <input type="text" id="noticeArea" placeholder="例如：東址 3F 檢醫部 / 兒醫管道間">
+                    </div>
+
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; flex-wrap: wrap;">
+                            <label class="field-label" style="margin-bottom: 0;">🗓️ 施工日期期間</label>
+                            <label class="single-day-toggle">
+                                <input type="checkbox" id="noticeSingleDay" onchange="toggleNoticeSingleDay()">
+                                <span>單日施工</span>
+                            </label>
+                        </div>
+                        <div class="notice-date-row">
+                            <input type="date" id="noticeStartDate" onchange="syncNoticeEndDateIfSingle()">
+                            <span id="noticeRangeSep" style="font-weight: bold; color: #666;">至</span>
+                            <input type="date" id="noticeEndDate">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="field-label" for="noticeRemark">📝 備註</label>
+                        <textarea id="noticeRemark" rows="3" placeholder="輸入停網影響、機櫃或管線施工說明、聯絡人等備註..."></textarea>
+                    </div>
+
+                    <button type="button" class="primary-btn" id="btnSaveNotice" onclick="addOrUpdateConstructionNotice()">新增施工通知單</button>
+                    <button type="button" class="secondary-btn" id="btnCancelNoticeEdit" onclick="clearConstructionNoticeForm()" style="display: none;">取消編輯</button>
+                </div>
+
+                <div class="board-header">
+                    <span style="font-weight: bold; color: #555;">已建立施工通知單</span>
+                </div>
+
+                <div id="noticeListContainer"></div>
             </div>
         </div>
     </div>
@@ -406,6 +467,7 @@
             localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
             localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
             localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
+            localStorage.setItem('myConstructionNotices', JSON.stringify(window.constructionNotices));
 
             if (!currentUser || isApplyingRemoteData) return;
 
@@ -415,6 +477,7 @@
                     calendarTasks: window.calendarTasks,
                     notes: window.notes,
                     meetingNotes: window.meetingNotes,
+                    constructionNotices: window.constructionNotices,
                     updatedAt: Date.now()
                 });
                 await set(ref(db, `users/${currentUser.uid}/workbench`), payload);
@@ -440,16 +503,21 @@
                     window.calendarTasks = Array.isArray(remoteData.calendarTasks) ? remoteData.calendarTasks : [];
                     window.notes = Array.isArray(remoteData.notes) ? remoteData.notes : [];
                     window.meetingNotes = Array.isArray(remoteData.meetingNotes) ? remoteData.meetingNotes : [];
+                    window.constructionNotices = Array.isArray(remoteData.constructionNotices) ? remoteData.constructionNotices : [];
                     window.normalizeAllCollections();
 
                     localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
                     localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
                     localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
+                    localStorage.setItem('myConstructionNotices', JSON.stringify(window.constructionNotices));
 
                     window.renderCalendar();
                     window.renderNotes();
                     if (document.getElementById('tabNotebook').classList.contains('active')) {
                         window.renderMeetingNotes();
+                    }
+                    if (document.getElementById('tabNotice').classList.contains('active')) {
+                        window.renderConstructionNotices();
                     }
                     window.checkAndTriggerReminders();
                     isApplyingRemoteData = false;
@@ -504,6 +572,7 @@
         window.calendarTasks = JSON.parse(localStorage.getItem('myCalendarTasks')) || [];
         window.notes = JSON.parse(localStorage.getItem('myStickyNotes')) || [];
         window.meetingNotes = JSON.parse(localStorage.getItem('myMeetingNotes')) || [];
+        window.constructionNotices = JSON.parse(localStorage.getItem('myConstructionNotices')) || [];
 
         // 存放已勾選要分享的便利貼 ID（僅存在目前工作階段，不同步到雲端）
         let selectedShareNoteIds = new Set();
@@ -532,6 +601,15 @@
                 if (m.content === undefined) m.content = '';
                 if (m.title === undefined) m.title = '未命名會議';
             });
+            window.constructionNotices.forEach(cn => {
+                if (!cn.id) cn.id = 'notice-' + Math.random() + Date.now();
+                if (!cn.issueDate) cn.issueDate = getTodayDateStr();
+                if (!cn.area) cn.area = '';
+                if (!cn.startDate) cn.startDate = cn.issueDate;
+                if (!cn.endDate) cn.endDate = cn.startDate;
+                if (cn.isSingleDay === undefined) cn.isSingleDay = (cn.startDate === cn.endDate);
+                if (cn.remark === undefined) cn.remark = '';
+            });
         }
         window.normalizeAllCollections = normalizeAllCollections;
         normalizeAllCollections();
@@ -544,7 +622,12 @@
         let currentEditingNoteIndex = -1;
 
         function exportAllData() {
-            let dataBundle = { calendarTasks: window.calendarTasks, notes: window.notes, meetingNotes: window.meetingNotes };
+            let dataBundle = {
+                calendarTasks: window.calendarTasks,
+                notes: window.notes,
+                meetingNotes: window.meetingNotes,
+                constructionNotices: window.constructionNotices
+            };
             let blob = new Blob([JSON.stringify(dataBundle)], { type: "application/json" });
             let url = URL.createObjectURL(blob);
             let a = document.createElement('a');
@@ -564,6 +647,7 @@
                             window.calendarTasks = imported.calendarTasks;
                             window.notes = imported.notes;
                             window.meetingNotes = imported.meetingNotes;
+                            window.constructionNotices = Array.isArray(imported.constructionNotices) ? imported.constructionNotices : [];
                             await window.persistAllData();
                             alert("🎉 資料同步成功！");
                             location.reload();
@@ -622,16 +706,46 @@
                     panel.innerHTML += `<div class="search-item click-action" onclick="jumpToMeetingNoteFromSearch(${index})"><span class="search-badge badge-nb">📓 筆記本</span><strong>${escapeHTML(note.meetingDate || '')} ${escapeHTML(note.title)}</strong></div>`;
                 }
             });
+            window.constructionNotices.forEach(notice => {
+                const matchArea = (notice.area || '').toLowerCase().includes(query);
+                const matchRemark = (notice.remark || '').toLowerCase().includes(query);
+                const matchIssue = (notice.issueDate || '').toLowerCase().includes(query);
+                const matchPeriod = `${notice.startDate || ''} ${notice.endDate || ''}`.toLowerCase().includes(query);
+                if (matchArea || matchRemark || matchIssue || matchPeriod) {
+                    totalMatches++;
+                    const periodStr = formatNoticePeriod(notice);
+                    panel.innerHTML += `<div class="search-item click-action" onclick="jumpToNoticeFromSearch('${notice.id}')"><span class="search-badge badge-notice">🛠️ 施工單</span><strong>${escapeHTML(notice.area || '未填區域')}</strong> (${escapeHTML(periodStr)})</div>`;
+                }
+            });
             if (totalMatches > 0) { panel.style.display = 'block'; } else { panel.innerHTML = `<div class="search-item" style="color:#999; text-align:center;">無相符資料</div>`; panel.style.display = 'block'; }
         }
         function jumpToMeetingNoteFromSearch(index) { switchTab('notebook'); openNoteEditor(index); document.getElementById('globalSearchInput').value = ''; document.getElementById('searchResultsPanel').style.display = 'none'; }
+        function jumpToNoticeFromSearch(noticeId) { switchTab('notice'); openNoticeModifyMode(noticeId); document.getElementById('globalSearchInput').value = ''; document.getElementById('searchResultsPanel').style.display = 'none'; }
         document.addEventListener('click', function(e) { const wrapper = document.querySelector('.search-wrapper'); if (wrapper && !wrapper.contains(e.target)) { document.getElementById('searchResultsPanel').style.display = 'none'; } });
 
         function switchTab(tabName) {
-            document.getElementById('btnTabSticky').classList.remove('active'); document.getElementById('btnTabNotebook').classList.remove('active');
-            document.getElementById('tabSticky').classList.remove('active'); document.getElementById('tabNotebook').classList.remove('active');
-            if(tabName === 'sticky') { document.getElementById('btnTabSticky').classList.add('active'); document.getElementById('tabSticky').classList.add('active'); } 
-            else { document.getElementById('btnTabNotebook').classList.add('active'); document.getElementById('tabNotebook').classList.add('active'); renderMeetingNotes(); }
+            document.getElementById('btnTabSticky').classList.remove('active');
+            document.getElementById('btnTabNotebook').classList.remove('active');
+            document.getElementById('btnTabNotice').classList.remove('active');
+            document.getElementById('tabSticky').classList.remove('active');
+            document.getElementById('tabNotebook').classList.remove('active');
+            document.getElementById('tabNotice').classList.remove('active');
+
+            if (tabName === 'sticky') {
+                document.getElementById('btnTabSticky').classList.add('active');
+                document.getElementById('tabSticky').classList.add('active');
+            } else if (tabName === 'notebook') {
+                document.getElementById('btnTabNotebook').classList.add('active');
+                document.getElementById('tabNotebook').classList.add('active');
+                renderMeetingNotes();
+            } else if (tabName === 'notice') {
+                document.getElementById('btnTabNotice').classList.add('active');
+                document.getElementById('tabNotice').classList.add('active');
+                if (!document.getElementById('editingNoticeId').value) {
+                    resetNoticeDefaultDates();
+                }
+                renderConstructionNotices();
+            }
         }
 
         function switchCalendarView(mode) {
@@ -994,7 +1108,6 @@
                 return;
             }
             const shareText = buildSharePayload(noteList);
-            // LINE 文字分享網址（若內容過長先複製一份備用）
             if (shareText.length > 1800) {
                 copyTextToClipboard(shareText);
                 alert("內容較長，已先幫你複製完整文字至剪貼簿，接下來將開啟 LINE。");
@@ -1026,7 +1139,6 @@
                 }
             }
 
-            // 桌機或不支援原生分享選單時的備援：複製文字並詢問是否開啟 LINE
             try {
                 await copyTextToClipboard(shareText);
                 if (confirm("目前已將便利貼內容複製到剪貼簿，可直接貼上至其他裝置或雲端筆記。是否順便開啟 LINE？")) {
@@ -1294,6 +1406,233 @@
             }
         }
 
+        // ====== 🛠️ 施工通知單管理核心 ======
+        function resetNoticeDefaultDates() {
+            const today = getTodayDateStr();
+            document.getElementById('noticeIssueDate').value = today;
+            document.getElementById('noticeStartDate').value = today;
+            document.getElementById('noticeEndDate').value = today;
+            document.getElementById('noticeSingleDay').checked = false;
+            toggleNoticeSingleDay();
+        }
+
+        function toggleNoticeSingleDay() {
+            const isSingle = document.getElementById('noticeSingleDay').checked;
+            const endInput = document.getElementById('noticeEndDate');
+            const sep = document.getElementById('noticeRangeSep');
+            const startInput = document.getElementById('noticeStartDate');
+
+            if (isSingle) {
+                if (startInput.value) {
+                    endInput.value = startInput.value;
+                }
+                endInput.style.display = 'none';
+                sep.style.display = 'none';
+            } else {
+                endInput.style.display = '';
+                sep.style.display = '';
+                if (!endInput.value && startInput.value) {
+                    endInput.value = startInput.value;
+                }
+            }
+        }
+
+        function syncNoticeEndDateIfSingle() {
+            const isSingle = document.getElementById('noticeSingleDay').checked;
+            const startInput = document.getElementById('noticeStartDate');
+            const endInput = document.getElementById('noticeEndDate');
+            if (isSingle && startInput.value) {
+                endInput.value = startInput.value;
+            } else if (!endInput.value && startInput.value) {
+                endInput.value = startInput.value;
+            }
+        }
+
+        function formatNoticePeriod(notice) {
+            const start = notice.startDate || '';
+            const end = notice.endDate || start;
+            if (!start) return '未設定';
+            if (notice.isSingleDay || start === end) {
+                return `${start}（單日）`;
+            }
+            return `${start} ～ ${end}`;
+        }
+
+        function buildConstructionNoticeText(notice) {
+            const periodStr = formatNoticePeriod(notice);
+            const lines = [
+                `🛠️ 施工通知單`,
+                `📤 發放日期：${notice.issueDate || '未填'}`,
+                `📍 施工區域：${notice.area || '未填'}`,
+                `🗓️ 施工日期：${periodStr}`
+            ];
+            if ((notice.remark || '').trim()) {
+                lines.push(`📝 備註：${notice.remark.trim()}`);
+            }
+            return lines.join('\n');
+        }
+
+        async function addOrUpdateConstructionNotice() {
+            const targetId = document.getElementById('editingNoticeId').value;
+            const issueDate = document.getElementById('noticeIssueDate').value;
+            const area = document.getElementById('noticeArea').value.trim();
+            const isSingleDay = document.getElementById('noticeSingleDay').checked;
+            const startDate = document.getElementById('noticeStartDate').value;
+            let endDate = isSingleDay ? startDate : document.getElementById('noticeEndDate').value;
+            const remark = document.getElementById('noticeRemark').value;
+
+            if (!issueDate) {
+                alert("請填寫發放日期！");
+                return;
+            }
+            if (!area) {
+                alert("請填寫施工區域！");
+                return;
+            }
+            if (!startDate || !endDate) {
+                alert("請填寫完整的施工日期！");
+                return;
+            }
+            if (new Date(startDate) > new Date(endDate)) {
+                alert("施工開始日期不能大於結束日期！");
+                return;
+            }
+
+            if (targetId) {
+                const idx = window.constructionNotices.findIndex(n => n.id === targetId);
+                if (idx !== -1) {
+                    window.constructionNotices[idx] = {
+                        ...window.constructionNotices[idx],
+                        issueDate,
+                        area,
+                        isSingleDay,
+                        startDate,
+                        endDate,
+                        remark
+                    };
+                }
+            } else {
+                window.constructionNotices.unshift({
+                    id: 'notice-' + Date.now() + Math.random(),
+                    issueDate,
+                    area,
+                    isSingleDay,
+                    startDate,
+                    endDate,
+                    remark
+                });
+            }
+
+            await window.persistAllData();
+            clearConstructionNoticeForm();
+            renderConstructionNotices();
+        }
+
+        function openNoticeModifyMode(noticeId) {
+            const notice = window.constructionNotices.find(n => n.id === noticeId);
+            if (!notice) return;
+
+            document.getElementById('editingNoticeId').value = notice.id;
+            document.getElementById('noticeIssueDate').value = notice.issueDate || getTodayDateStr();
+            document.getElementById('noticeArea').value = notice.area || '';
+            document.getElementById('noticeStartDate').value = notice.startDate || notice.issueDate || getTodayDateStr();
+            document.getElementById('noticeEndDate').value = notice.endDate || notice.startDate || getTodayDateStr();
+            const isSingle = Boolean(notice.isSingleDay || (notice.startDate && notice.endDate && notice.startDate === notice.endDate));
+            document.getElementById('noticeSingleDay').checked = isSingle;
+            toggleNoticeSingleDay();
+            document.getElementById('noticeRemark').value = notice.remark || '';
+
+            document.getElementById('btnSaveNotice').innerText = '💾 儲存施工通知單修改';
+            document.getElementById('btnSaveNotice').style.background = '#6d28d9';
+            document.getElementById('btnCancelNoticeEdit').style.display = 'block';
+            document.getElementById('tabNotice').scrollTop = 0;
+        }
+
+        function clearConstructionNoticeForm() {
+            document.getElementById('editingNoticeId').value = '';
+            document.getElementById('noticeArea').value = '';
+            document.getElementById('noticeRemark').value = '';
+            resetNoticeDefaultDates();
+
+            document.getElementById('btnSaveNotice').innerText = '新增施工通知單';
+            document.getElementById('btnSaveNotice').style.background = '#0066cc';
+            document.getElementById('btnCancelNoticeEdit').style.display = 'none';
+        }
+
+        async function deleteConstructionNoticeById(noticeId) {
+            if (confirm("確定刪除此施工通知單嗎？")) {
+                window.constructionNotices = window.constructionNotices.filter(n => n.id !== noticeId);
+                await window.persistAllData();
+                if (document.getElementById('editingNoticeId').value === noticeId) {
+                    clearConstructionNoticeForm();
+                }
+                renderConstructionNotices();
+            }
+        }
+
+        async function copyConstructionNotice(noticeId) {
+            const notice = window.constructionNotices.find(n => n.id === noticeId);
+            if (!notice) return;
+            try {
+                await copyTextToClipboard(buildConstructionNoticeText(notice));
+                alert("📋 已複製施工通知單內容！");
+            } catch (e) {
+                alert("複製失敗，請重試。");
+            }
+        }
+
+        function shareConstructionNoticeToLine(noticeId) {
+            const notice = window.constructionNotices.find(n => n.id === noticeId);
+            if (!notice) return;
+            const text = buildConstructionNoticeText(notice);
+            const lineUrl = `https://line.me/R/msg/text/?${encodeURIComponent(text)}`;
+            window.open(lineUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function renderConstructionNotices() {
+            const container = document.getElementById('noticeListContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (!window.constructionNotices || window.constructionNotices.length === 0) {
+                container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">目前沒有任何施工通知單</p>`;
+                return;
+            }
+
+            window.constructionNotices.forEach((notice) => {
+                const div = document.createElement('div');
+                div.className = 'notice-card';
+                div.onclick = () => openNoticeModifyMode(notice.id);
+
+                const isSingle = Boolean(notice.isSingleDay || (notice.startDate && notice.endDate && notice.startDate === notice.endDate));
+                const periodLabel = isSingle
+                    ? `${escapeHTML(notice.startDate)} <span class="notice-badge-period">單日</span>`
+                    : `${escapeHTML(notice.startDate)} ～ ${escapeHTML(notice.endDate)} <span class="notice-badge-period">區間</span>`;
+
+                const remarkHTML = (notice.remark || '').trim()
+                    ? `<div class="notice-remark"><strong>備註：</strong>${escapeHTML(notice.remark.trim())}</div>`
+                    : `<div class="notice-remark" style="color:#999;">（無備註）</div>`;
+
+                div.innerHTML = `
+                    <div class="notice-card-header">
+                        <div class="notice-area">📍 ${escapeHTML(notice.area || '未填寫施工區域')}</div>
+                        <div class="note-header-right">
+                            <button type="button" class="card-share-btn" title="複製通知單文字" onclick="event.stopPropagation(); copyConstructionNotice('${notice.id}')">📋</button>
+                            <button type="button" class="card-share-btn" title="分享至 LINE" onclick="event.stopPropagation(); shareConstructionNoticeToLine('${notice.id}')">LINE</button>
+                            <button type="button" class="delete-btn" title="刪除施工通知單" onclick="event.stopPropagation(); deleteConstructionNoticeById('${notice.id}')">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="notice-meta-grid">
+                        <div>📤 <strong>發放日期：</strong>${escapeHTML(notice.issueDate || '未填寫')}</div>
+                        <div>🗓️ <strong>施工日期：</strong>${periodLabel}</div>
+                    </div>
+                    ${remarkHTML}
+                `;
+                container.appendChild(div);
+            });
+        }
+        window.renderConstructionNotices = renderConstructionNotices;
+
         function checkAndTriggerReminders() {
             let nowTime = new Date().getTime();
             window.calendarTasks.forEach((task) => {
@@ -1313,7 +1652,11 @@
         setInterval(checkAndTriggerReminders, 10000);
         
         // 初始啟動
-        switchCalendarView(calendarViewMode); renderNotes(); checkAndTriggerReminders(); 
+        resetNoticeDefaultDates();
+        switchCalendarView(calendarViewMode);
+        renderNotes();
+        renderConstructionNotices();
+        checkAndTriggerReminders(); 
     </script>
 </body>
 </html>
