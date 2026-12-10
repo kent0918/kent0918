@@ -422,7 +422,9 @@
         const auth = getAuth(app);
         const db = getDatabase(app);
         const googleProvider = new GoogleAuthProvider();
-        googleProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
+        // 日曆授權另外一組 provider，登入流程維持最小權限，避免授權失敗連帶登入失敗
+        const gcalProvider = new GoogleAuthProvider();
+        gcalProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
         // Google 行事曆權杖只存在記憶體，不寫入資料庫
         window.__gcalToken = null;
 
@@ -451,12 +453,7 @@
         window.loginWithGoogle = async function() {
             try {
                 setSyncBadge("⏳ 登入驗證中...");
-                const result = await signInWithPopup(auth, googleProvider);
-                const cred = GoogleAuthProvider.credentialFromResult(result);
-                if (cred && cred.accessToken) {
-                    window.__gcalToken = cred.accessToken;
-                    setTimeout(() => { window.syncGoogleCalendar(); }, 1200);
-                }
+                await signInWithPopup(auth, googleProvider);
             } catch (err) {
                 alert("Google 登入失敗：" + err.message);
                 setSyncBadge("☁️ 登入失敗");
@@ -528,8 +525,16 @@
             try {
                 let token = window.__gcalToken;
                 if (!token) {
-                    setSyncBadge("⏳ 取得 Google 授權...");
-                    const result = await signInWithPopup(auth, googleProvider);
+                    setSyncBadge("⏳ 取得 Google 日曆授權...");
+                    let result;
+                    try {
+                        result = await signInWithPopup(auth, gcalProvider);
+                    } catch (authErr) {
+                        alert('Google 日曆授權失敗：' + authErr.code + '\n' + authErr.message
+                            + '\n\n若訊息提到 scope 或未驗證，請到 Google Cloud Console → 專案 kent-workspace → OAuth 同意畫面加入 calendar.readonly，並啟用 Calendar API。');
+                        setSyncBadge('⚠️ 日曆授權失敗');
+                        return;
+                    }
                     const cred = GoogleAuthProvider.credentialFromResult(result);
                     token = cred ? cred.accessToken : null;
                     window.__gcalToken = token;
