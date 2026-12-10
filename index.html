@@ -201,6 +201,7 @@
         </div>
         
         <div class="sync-controls">
+            <button class="btn-sync" onclick="syncGoogleCalendar()" title="從 Google 行事曆抓取行程，合併進目前的行事曆">📅 同步 Google 行程</button>
             <button class="btn-sync" onclick="exportAllData()">📤 匯出資料</button>
             <button class="btn-sync" onclick="document.getElementById('importFileInput').click()">📥 匯入資料</button>
             <input type="file" id="importFileInput" style="display: none;" onchange="importAllData(event)" accept=".json">
@@ -421,6 +422,9 @@
         const auth = getAuth(app);
         const db = getDatabase(app);
         const googleProvider = new GoogleAuthProvider();
+        googleProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
+        // Google 行事曆權杖只存在記憶體，不寫入資料庫
+        window.__gcalToken = null;
 
         let currentUser = null;
         let unsubscribeCloud = null;
@@ -447,7 +451,12 @@
         window.loginWithGoogle = async function() {
             try {
                 setSyncBadge("⏳ 登入驗證中...");
-                await signInWithPopup(auth, googleProvider);
+                const result = await signInWithPopup(auth, googleProvider);
+                const cred = GoogleAuthProvider.credentialFromResult(result);
+                if (cred && cred.accessToken) {
+                    window.__gcalToken = cred.accessToken;
+                    setTimeout(() => { window.syncGoogleCalendar(); }, 1200);
+                }
             } catch (err) {
                 alert("Google 登入失敗：" + err.message);
                 setSyncBadge("☁️ 登入失敗");
@@ -485,6 +494,81 @@
             } catch (err) {
                 console.error("雲端同步失敗:", err);
                 setSyncBadge("⚠️ 同步失敗");
+            }
+        };
+
+        function gcalToTask(ev) {
+            const s = ev.start || {}, e = ev.end || {};
+            let startDate, endDate, time = '';
+            if (s.dateTime) {
+                startDate = s.dateTime.slice(0, 10);
+                endDate = startDate;
+                const d = new Date(s.dateTime);
+                time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+            } else {
+                startDate = s.date;
+                const ed = new Date((e.date || s.date) + 'T00:00:00');
+                ed.setDate(ed.getDate() - 1);
+                endDate = `${ed.getFullYear()}-${String(ed.getMonth() + 1).padStart(2, '0')}-${String(ed.getDate()).padStart(2, '0')}`;
+            }
+            let title = ev.summary || '(未命名行程)';
+            if (ev.location) title += '（' + ev.location + '）';
+            return {
+                id: 'gcal-' + ev.id,
+                startDate: startDate,
+                endDate: endDate,
+                title: title,
+                time: time,
+                reminderTimestamp: null,
+                isDismissed: false
+            };
+        }
+
+        window.syncGoogleCalendar = async function() {
+            try {
+                let token = window.__gcalToken;
+                if (!token) {
+                    setSyncBadge("⏳ 取得 Google 授權...");
+                    const result = await signInWithPopup(auth, googleProvider);
+                    const cred = GoogleAuthProvider.credentialFromResult(result);
+                    token = cred ? cred.accessToken : null;
+                    window.__gcalToken = token;
+                }
+                if (!token) { alert('取不到 Google 授權，請重新登入一次'); return; }
+
+                setSyncBadge("📅 讀取 Google 行程...");
+                const tMin = new Date(); tMin.setDate(tMin.getDate() - 14);
+                const tMax = new Date(); tMax.setDate(tMax.getDate() + 365);
+                const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+                    + '?singleEvents=true&orderBy=startTime&maxResults=2500'
+                    + '&timeMin=' + encodeURIComponent(tMin.toISOString())
+                    + '&timeMax=' + encodeURIComponent(tMax.toISOString());
+                const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error('Google 回應 ' + res.status + '：' + errText.slice(0, 160));
+                }
+                const data = await res.json();
+                const events = (data.items || []).filter(ev => ev.status !== 'cancelled');
+
+                const manual = window.calendarTasks.filter(t => !String(t.id || '').startsWith('gcal-'));
+                const manualKeys = new Set(manual.map(t => t.startDate + '|' + String(t.title || '').replace(/\s/g, '')));
+                const incoming = [];
+                events.forEach(ev => {
+                    const task = gcalToTask(ev);
+                    const key = task.startDate + '|' + task.title.replace(/\s/g, '');
+                    if (manualKeys.has(key)) return;
+                    incoming.push(task);
+                });
+
+                window.calendarTasks = manual.concat(incoming);
+                await window.persistAllData();
+                window.renderCalendar();
+                setSyncBadge('✅ 行程已同步（' + incoming.length + ' 筆）');
+            } catch (err) {
+                console.error('Google 行程同步失敗:', err);
+                setSyncBadge('⚠️ 行程同步失敗');
+                alert('Google 行程同步失敗：' + err.message);
             }
         };
 
