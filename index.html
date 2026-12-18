@@ -202,6 +202,7 @@
         
         <div class="sync-controls">
             <button class="btn-sync" onclick="syncGoogleCalendar()" title="從 Google 行事曆抓取行程，合併進目前的行事曆">📅 同步 Google 行程</button>
+            <button class="btn-sync" onclick="pushAllToGoogle()" title="把工作台手動行程全部寫回 Google 行事曆">📤 舊資料同步到 Google</button>
             <button class="btn-sync" onclick="exportAllData()">📤 匯出資料</button>
             <button class="btn-sync" onclick="document.getElementById('importFileInput').click()">📥 匯入資料</button>
             <input type="file" id="importFileInput" style="display: none;" onchange="importAllData(event)" accept=".json">
@@ -624,6 +625,19 @@
                     method: 'DELETE', headers: { Authorization: 'Bearer ' + token }
                 });
             } catch (err) { console.error('刪除 Google 行程失敗:', err); }
+        };
+
+
+        window.pushAllToGoogle = async function() {
+            const manual = window.calendarTasks.filter(t => !String(t.id||'').startsWith('gcal-') && !t.gcalEventId);
+            if (!manual.length) { alert('沒有需要同步的舊行程'); return; }
+            if (!confirm('要把 ' + manual.length + ' 筆舊行程同步到 Google 行事曆嗎？')) return;
+            setSyncBadge('⏳ 同步舊行程到 Google...');
+            let ok = 0;
+            for (const t of manual) { await window.pushTaskToGoogle(t); if (t.gcalEventId) ok++; }
+            await window.persistAllData();
+            setSyncBadge('✅ 已同步 ' + ok + '/' + manual.length + ' 筆到 Google');
+            alert('完成：' + ok + '/' + manual.length + ' 筆已同步到 Google 行事曆');
         };
 
         function startCloudListener(uid) {
