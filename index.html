@@ -559,11 +559,12 @@
 
                 const manual = window.calendarTasks.filter(t => !String(t.id || '').startsWith('gcal-'));
                 const manualKeys = new Set(manual.map(t => t.startDate + '|' + String(t.title || '').replace(/\s/g, '')));
+                const pushedIds = new Set(manual.map(t => t.gcalEventId).filter(Boolean));
                 const incoming = [];
                 events.forEach(ev => {
                     const task = gcalToTask(ev);
                     const key = task.startDate + '|' + task.title.replace(/\s/g, '');
-                    if (manualKeys.has(key)) return;
+                    if (manualKeys.has(key) || pushedIds.has(ev.id)) return;
                     incoming.push(task);
                 });
 
@@ -1100,7 +1101,12 @@
 
         function closeModal() { document.getElementById('taskModal').style.display = 'none'; }
         
+        let __savingTask=false;
         async function saveTask() {
+            if (__savingTask) return; __savingTask=true;
+            try { await saveTaskInner(); } finally { __savingTask=false; }
+        }
+        async function saveTaskInner() {
             let targetId = document.getElementById('editingTaskId').value;
             let startDate = document.getElementById('taskStartDate').value;
             let endDate = document.getElementById('taskEndDate').value;
