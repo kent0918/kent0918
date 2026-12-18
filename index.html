@@ -426,6 +426,7 @@
         // 日曆授權另外一組 provider，登入流程維持最小權限，避免授權失敗連帶登入失敗
         const gcalProvider = new GoogleAuthProvider();
         gcalProvider.addScope('https://www.googleapis.com/auth/calendar.events');
+        gcalProvider.setCustomParameters({ prompt: 'none' });
         // Google 行事曆權杖只存在記憶體，不寫入資料庫
         window.__gcalToken = null;
 
@@ -582,9 +583,10 @@
 
         async function ensureGcalToken() {
             if (window.__gcalToken) return window.__gcalToken;
+            try { const c = JSON.parse(sessionStorage.getItem('gcalToken') || 'null'); if (c && c.exp > Date.now()) { window.__gcalToken = c.token; return c.token; } } catch(e) {}
             const result = await signInWithPopup(auth, gcalProvider);
             const cred = GoogleAuthProvider.credentialFromResult(result);
-            window.__gcalToken = cred && cred.accessToken;
+            window.__gcalToken = cred && cred.accessToken; try { sessionStorage.setItem('gcalToken', JSON.stringify({token: window.__gcalToken, exp: Date.now()+50*60*1000})); } catch(e) {}
             return window.__gcalToken;
         }
         function taskToGcalEvent(task) {
