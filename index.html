@@ -611,11 +611,11 @@
                     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
                     body: JSON.stringify(taskToGcalEvent(task))
                 });
-                if (!res.ok) throw new Error('Google 回應 ' + res.status);
+                if (!res.ok) { const et = await res.text(); throw new Error('Google 回應 ' + res.status + ' ' + et.slice(0,200)); }
                 const data = await res.json();
                 if (data.id) task.gcalEventId = data.id;
                 setSyncBadge('✅ 已同步到 Google 行事曆');
-            } catch (err) { console.error('寫回 Google 失敗:', err); setSyncBadge('⚠️ 寫回 Google 失敗'); }
+            } catch (err) { console.error('寫回 Google 失敗:', err); setSyncBadge('⚠️ 寫回 Google 失敗：' + err.message); window.__lastPushError = err.message; }
         };
         window.deleteTaskFromGoogle = async function(task) {
             try {
@@ -635,7 +635,7 @@
             let ok = 0;
             for (const t of manual) { await window.pushTaskToGoogle(t); if (t.gcalEventId) ok++; }
             await window.persistAllData();
-            setSyncBadge('✅ 已同步 ' + ok + '/' + manual.length + ' 筆到 Google');
+            setSyncBadge((ok ? '✅' : '⚠️') + ' 已同步 ' + ok + '/' + manual.length + ' 筆到 Google' + (window.__lastPushError ? '（' + window.__lastPushError + '）' : ''));
         };
 
         function startCloudListener(uid) {
