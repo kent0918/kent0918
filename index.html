@@ -426,7 +426,6 @@
         // 日曆授權另外一組 provider，登入流程維持最小權限，避免授權失敗連帶登入失敗
         const gcalProvider = new GoogleAuthProvider();
         gcalProvider.addScope('https://www.googleapis.com/auth/calendar.events');
-        gcalProvider.setCustomParameters({ prompt: 'none' });
         // Google 行事曆權杖只存在記憶體，不寫入資料庫
         window.__gcalToken = null;
 
