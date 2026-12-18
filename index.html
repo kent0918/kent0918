@@ -538,7 +538,7 @@
                     }
                     const cred = GoogleAuthProvider.credentialFromResult(result);
                     token = cred ? cred.accessToken : null;
-                    window.__gcalToken = token;
+                    window.__gcalToken = token; try { sessionStorage.setItem('gcalToken', JSON.stringify({token: token, exp: Date.now()+50*60*1000})); } catch(e) {}
                 }
                 if (!token) { alert('取不到 Google 授權，請重新登入一次'); return; }
 
@@ -633,7 +633,7 @@
         window.pushAllToGoogle = async function() {
             const manual = window.calendarTasks.filter(t => !String(t.id||'').startsWith('gcal-') && !t.gcalEventId);
             if (!manual.length) { setSyncBadge('✅ 沒有需要同步的舊行程（總' + window.calendarTasks.length + '筆）'); document.title='沒有需要同步的舊行程 總' + window.calendarTasks.length; return; }
-            setSyncBadge('⏳ 同步舊行程到 Google...');
+            setSyncBadge('⏳ 同步舊行程到 Google...'); await ensureGcalToken();
             let ok = 0;
             for (const t of manual) { await window.pushTaskToGoogle(t); if (t.gcalEventId) ok++; }
             await window.persistAllData();
