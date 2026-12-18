@@ -424,7 +424,7 @@
         const googleProvider = new GoogleAuthProvider();
         // 日曆授權另外一組 provider，登入流程維持最小權限，避免授權失敗連帶登入失敗
         const gcalProvider = new GoogleAuthProvider();
-        gcalProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
+        gcalProvider.addScope('https://www.googleapis.com/auth/calendar.events');
         // Google 行事曆權杖只存在記憶體，不寫入資料庫
         window.__gcalToken = null;
 
@@ -531,7 +531,7 @@
                         result = await signInWithPopup(auth, gcalProvider);
                     } catch (authErr) {
                         alert('Google 日曆授權失敗：' + authErr.code + '\n' + authErr.message
-                            + '\n\n若訊息提到 scope 或未驗證，請到 Google Cloud Console → 專案 kent-workspace → OAuth 同意畫面加入 calendar.readonly，並啟用 Calendar API。');
+                            + '\n\n若訊息提到 scope 或未驗證，請到 Google Cloud Console → 專案 kent-workspace → OAuth 同意畫面加入 calendar.events，並啟用 Calendar API。');
                         setSyncBadge('⚠️ 日曆授權失敗');
                         return;
                     }
@@ -575,6 +575,55 @@
                 setSyncBadge('⚠️ 行程同步失敗');
                 alert('Google 行程同步失敗：' + err.message);
             }
+        };
+
+
+        async function ensureGcalToken() {
+            if (window.__gcalToken) return window.__gcalToken;
+            const result = await signInWithPopup(auth, gcalProvider);
+            const cred = GoogleAuthProvider.credentialFromResult(result);
+            window.__gcalToken = cred && cred.accessToken;
+            return window.__gcalToken;
+        }
+        function taskToGcalEvent(task) {
+            const ev = { summary: task.title, description: '由智慧工作台同步' };
+            if (task.time) {
+                const start = new Date(task.startDate + 'T' + task.time + ':00');
+                const end = new Date(start.getTime() + 60*60*1000);
+                ev.start = { dateTime: start.toISOString(), timeZone: 'Asia/Taipei' };
+                ev.end = { dateTime: end.toISOString(), timeZone: 'Asia/Taipei' };
+            } else {
+                const ed = new Date(task.endDate + 'T00:00:00'); ed.setDate(ed.getDate()+1);
+                ev.start = { date: task.startDate };
+                ev.end = { date: ed.toISOString().slice(0,10) };
+            }
+            return ev;
+        }
+        window.pushTaskToGoogle = async function(task) {
+            try {
+                if (!currentUser || String(task.id||'').startsWith('gcal-')) return;
+                const token = await ensureGcalToken(); if (!token) return;
+                const base = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+                const isUpdate = !!task.gcalEventId;
+                const res = await fetch(isUpdate ? base + '/' + encodeURIComponent(task.gcalEventId) : base, {
+                    method: isUpdate ? 'PATCH' : 'POST',
+                    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(taskToGcalEvent(task))
+                });
+                if (!res.ok) throw new Error('Google 回應 ' + res.status);
+                const data = await res.json();
+                if (data.id) task.gcalEventId = data.id;
+                setSyncBadge('✅ 已同步到 Google 行事曆');
+            } catch (err) { console.error('寫回 Google 失敗:', err); setSyncBadge('⚠️ 寫回 Google 失敗'); }
+        };
+        window.deleteTaskFromGoogle = async function(task) {
+            try {
+                if (!currentUser || !task || !task.gcalEventId) return;
+                const token = await ensureGcalToken(); if (!token) return;
+                await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/' + encodeURIComponent(task.gcalEventId), {
+                    method: 'DELETE', headers: { Authorization: 'Bearer ' + token }
+                });
+            } catch (err) { console.error('刪除 Google 行程失敗:', err); }
         };
 
         function startCloudListener(uid) {
@@ -1081,6 +1130,8 @@
                 });
             }
             
+            let savedTask = targetId ? window.calendarTasks.find(t => t.id === targetId) : window.calendarTasks[window.calendarTasks.length - 1];
+            if (window.pushTaskToGoogle && savedTask) await window.pushTaskToGoogle(savedTask);
             await window.persistAllData(); 
             closeModal(); 
             renderCalendar();
@@ -1089,6 +1140,8 @@
         async function deleteTaskById(taskId) {
             if(confirm("確定刪除此排程嗎？")) {
                 let toastEl = document.getElementById(`toast-${taskId}`); if (toastEl) toastEl.remove();
+                let delTask = window.calendarTasks.find(t => t.id === taskId);
+                if (window.deleteTaskFromGoogle && delTask) await window.deleteTaskFromGoogle(delTask);
                 window.calendarTasks = window.calendarTasks.filter(t => t.id !== taskId);
                 await window.persistAllData(); 
                 renderCalendar();
