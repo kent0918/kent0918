@@ -596,7 +596,7 @@
             } else {
                 const ed = new Date(task.endDate + 'T00:00:00'); ed.setDate(ed.getDate()+1);
                 ev.start = { date: task.startDate };
-                ev.end = { date: ed.toISOString().slice(0,10) };
+                ev.end = { date: ed.getFullYear() + '-' + String(ed.getMonth()+1).padStart(2,'0') + '-' + String(ed.getDate()).padStart(2,'0') };
             }
             return ev;
         }
