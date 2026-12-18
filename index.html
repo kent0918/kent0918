@@ -630,12 +630,12 @@
 
         window.pushAllToGoogle = async function() {
             const manual = window.calendarTasks.filter(t => !String(t.id||'').startsWith('gcal-') && !t.gcalEventId);
-            if (!manual.length) { setSyncBadge('✅ 沒有需要同步的舊行程'); return; }
+            if (!manual.length) { setSyncBadge('✅ 沒有需要同步的舊行程（總' + window.calendarTasks.length + '筆）'); document.title='沒有需要同步的舊行程 總' + window.calendarTasks.length; return; }
             setSyncBadge('⏳ 同步舊行程到 Google...');
             let ok = 0;
             for (const t of manual) { await window.pushTaskToGoogle(t); if (t.gcalEventId) ok++; }
             await window.persistAllData();
-            setSyncBadge((ok ? '✅' : '⚠️') + ' 已同步 ' + ok + '/' + manual.length + ' 筆到 Google' + (window.__lastPushError ? '（' + window.__lastPushError + '）' : ''));
+            const msg=(ok ? '✅' : '⚠️') + ' 已同步 ' + ok + '/' + manual.length + ' 筆到 Google' + (window.__lastPushError ? '（' + window.__lastPushError + '）' : ''); setSyncBadge(msg); document.title=msg; setTimeout(()=>setSyncBadge(msg),3000);
         };
 
         function startCloudListener(uid) {
