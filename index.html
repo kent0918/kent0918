@@ -222,6 +222,7 @@
         <div class="sync-controls">
             <button class="btn-sync" onclick="syncGoogleCalendar()" title="從 Google 行事曆抓取行程，合併進目前的行事曆">📅 同步 Google 行程</button>
             <button class="btn-sync" onclick="exportAllData()">📤 匯出資料</button>
+            <button class="btn-sync" id="btnExportAllCSV" onclick="exportAllCSVZip()" title="一次下載行事曆、便利貼、會議筆記、施工通知、通訊錄的 CSV（ZIP 打包）">📦 全部匯出 CSV</button>
             <button class="btn-sync" onclick="document.getElementById('importFileInput').click()">📥 匯入資料</button>
             <input type="file" id="importFileInput" style="display: none;" onchange="importAllData(event)" accept=".json">
         </div>
@@ -874,6 +875,133 @@
             a.download = `智慧工作台備份_${new Date().toISOString().slice(0,10)}.json`;
             a.click();
         }
+
+// ====== 📦 全部匯出 CSV（ZIP 打包：行事曆/便利貼/會議筆記/施工通知/通訊錄）======
+        function csvFieldAll(v) {
+            const str = String(v ?? '');
+            return /[",\r\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+        }
+        function buildCSVAll(header, rows) {
+            const lines = [header.map(csvFieldAll).join(',')];
+            (rows || []).forEach(r => lines.push(r.map(csvFieldAll).join(',')));
+            return '\ufeff' + lines.join('\r\n') + '\r\n';
+        }
+        function fmtTimestampAll(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            if (isNaN(d.getTime())) return '';
+            const p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+        function buildAllExportFiles() {
+            const cal = [...(window.calendarTasks || [])].sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+            const notices = [...(window.constructionNotices || [])].sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+            return [
+                { name: '行事曆.csv', count: cal.length, text: buildCSVAll(
+                    ['開始日期', '結束日期', '時間', '行程內容', '提醒時間', '已關閉提醒'],
+                    cal.map(t => [t.startDate, t.endDate, t.time, t.title, fmtTimestampAll(t.reminderTimestamp), t.isDismissed ? '是' : '否'])) },
+                { name: '便利貼.csv', count: (window.notes || []).length, text: buildCSVAll(
+                    ['內容', '建立/更新日期', '提醒時間', '急件', '已處理', '已關閉提醒'],
+                    (window.notes || []).map(n => [n.text, n.usedDate, fmtTimestampAll(n.reminderTime), n.isUrgent ? '是' : '否', n.isDone ? '是' : '否', n.isDismissed ? '是' : '否'])) },
+                { name: '會議筆記.csv', count: (window.meetingNotes || []).length, text: buildCSVAll(
+                    ['會議日期', '標題', '大綱', '內容'],
+                    (window.meetingNotes || []).map(n => [n.meetingDate, n.title, n.outline, n.content])) },
+                { name: '施工通知.csv', count: notices.length, text: buildCSVAll(
+                    ['發放日期', '施工區域', '施工開始日期', '施工結束日期', '單日/區間', '備註'],
+                    notices.map(n => [n.issueDate, n.area, n.startDate, n.endDate || n.startDate,
+                        (n.isSingleDay || n.startDate === n.endDate) ? '單日' : '區間', n.remark])) },
+                { name: '通訊錄.csv', count: (window.contacts || []).length, text: buildCSVAll(
+                    ['姓名', '電話或分機', 'email', '備註', '通訊地址'],
+                    (window.contacts || []).map(c => [c.name, c.phone, c.email, c.remark, c.address])) }
+            ];
+        }
+        // 自寫 ZIP（store 不壓縮，免外部函式庫；UTF-8 檔名）
+        const CRC32_TABLE = (() => {
+            const table = new Uint32Array(256);
+            for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+                table[n] = c >>> 0;
+            }
+            return table;
+        })();
+        function crc32All(bytes) {
+            let crc = 0xFFFFFFFF;
+            for (let i = 0; i < bytes.length; i++) crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+            return (crc ^ 0xFFFFFFFF) >>> 0;
+        }
+        function makeStoreZip(files) {
+            const enc = new TextEncoder();
+            const now = new Date();
+            const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((Math.floor(now.getSeconds() / 2)) & 31);
+            const dosDate = (((Math.max(0, now.getFullYear() - 1980)) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+            const chunks = [], central = [];
+            let offset = 0;
+            files.forEach(f => {
+                const nameBytes = enc.encode(f.name);
+                const data = enc.encode(f.text);
+                const crc = crc32All(data);
+                const local = new DataView(new ArrayBuffer(30));
+                local.setUint32(0, 0x04034b50, true);
+                local.setUint16(4, 20, true);
+                local.setUint16(6, 0x0800, true); // UTF-8 檔名
+                local.setUint16(8, 0, true);      // store
+                local.setUint16(10, dosTime, true);
+                local.setUint16(12, dosDate, true);
+                local.setUint32(14, crc, true);
+                local.setUint32(18, data.length, true);
+                local.setUint32(22, data.length, true);
+                local.setUint16(26, nameBytes.length, true);
+                local.setUint16(28, 0, true);
+                chunks.push(new Uint8Array(local.buffer), nameBytes, data);
+                const cen = new DataView(new ArrayBuffer(46));
+                cen.setUint32(0, 0x02014b50, true);
+                cen.setUint16(4, 20, true);
+                cen.setUint16(6, 20, true);
+                cen.setUint16(8, 0x0800, true);
+                cen.setUint16(10, 0, true);
+                cen.setUint16(12, dosTime, true);
+                cen.setUint16(14, dosDate, true);
+                cen.setUint32(16, crc, true);
+                cen.setUint32(20, data.length, true);
+                cen.setUint32(24, data.length, true);
+                cen.setUint16(28, nameBytes.length, true);
+                cen.setUint32(42, offset, true);
+                central.push(new Uint8Array(cen.buffer), nameBytes);
+                offset += 30 + nameBytes.length + data.length;
+            });
+            const centralSize = central.reduce((s, c) => s + c.length, 0);
+            const end = new DataView(new ArrayBuffer(22));
+            end.setUint32(0, 0x06054b50, true);
+            end.setUint16(8, files.length, true);
+            end.setUint16(10, files.length, true);
+            end.setUint32(12, centralSize, true);
+            end.setUint32(16, offset, true);
+            return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+        }
+        function exportAllCSVZip() {
+            const btn = document.getElementById('btnExportAllCSV');
+            if (btn && btn.disabled) return;
+            if (btn) btn.disabled = true;
+            try {
+                const files = buildAllExportFiles();
+                const blob = makeStoreZip(files);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `智慧工作台全部CSV_${new Date().toISOString().slice(0, 10)}.zip`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                alert('📦 已下載全部 CSV（ZIP）：\n' + files.map(f => `${f.name}：${f.count} 筆`).join('\n'));
+            } catch (e) {
+                alert('全部匯出失敗，請重試。');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+        window.buildAllExportFiles = buildAllExportFiles;
+        window.makeStoreZip = makeStoreZip;
+        window.exportAllCSVZip = exportAllCSVZip;
 
         function importAllData(event) {
             let file = event.target.files[0]; if (!file) return;
