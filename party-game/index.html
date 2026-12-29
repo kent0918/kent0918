@@ -32,6 +32,23 @@ label{font-weight:700}
 #qrcode{display:inline-block;background:#fff;padding:10px;border-radius:12px;margin-top:10px}
 .credit{position:fixed;right:12px;bottom:10px;font-size:14px;opacity:.9;background:rgba(0,0,0,.35);padding:5px 10px;border-radius:20px;z-index:9}
 .hint{font-size:14px;opacity:.85;text-align:center;margin-top:8px}
+.diceRow{perspective:900px;gap:26px;padding:22px 0 30px}
+.cubeWrap{width:72px;height:72px;position:relative;filter:drop-shadow(0 18px 14px rgba(0,0,0,.55))}
+.cube{width:72px;height:72px;position:relative;transform-style:preserve-3d;transition:transform 1.15s cubic-bezier(.15,.85,.25,1)}
+.face{position:absolute;inset:0;background:linear-gradient(145deg,#ffffff,#dfe3ea);border-radius:14px;border:1px solid #c9ced8;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:10px;backface-visibility:hidden;box-shadow:inset 0 0 14px rgba(0,0,0,.12)}
+.pip{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#111 70%);place-self:center;visibility:hidden}
+.pip.on{visibility:visible}.pip.red{background:radial-gradient(circle at 35% 30%,#ff8a80,#c62828 70%)}
+.f1{transform:translateZ(36px)}.f6{transform:rotateY(180deg) translateZ(36px)}.f3{transform:rotateY(90deg) translateZ(36px)}.f4{transform:rotateY(-90deg) translateZ(36px)}.f2{transform:rotateX(90deg) translateZ(36px)}.f5{transform:rotateX(-90deg) translateZ(36px)}
+.cardRow{display:flex;gap:14px;justify-content:center;margin-top:16px;flex-wrap:wrap;perspective:800px}
+.pcard{width:104px;height:148px;background:linear-gradient(160deg,#fff,#eceff4);color:#222;border-radius:12px;box-shadow:0 10px 22px rgba(0,0,0,.5);position:relative;padding:8px;font-weight:800;animation:flip .55s ease}
+.pcard.red{color:#d32f2f}.pcard .corner{font-size:20px;line-height:1.05;text-align:left}.pcard .corner.b{position:absolute;right:8px;bottom:8px;transform:rotate(180deg)}
+.pcard .suitBig{font-size:56px;text-align:center;margin-top:16px}
+.pcard.back{background:repeating-linear-gradient(45deg,#7b1e5a,#7b1e5a 8px,#3b1054 8px,#3b1054 16px);border:5px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:40px}
+@keyframes flip{from{transform:rotateY(90deg) scale(.9)}to{transform:rotateY(0) scale(1)}}
+.choiceRow{display:flex;gap:10px;margin-top:14px}.choiceRow button{flex:1;padding:20px 4px;font-size:34px;border:0;border-radius:16px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}
+.choiceRow button:active{background:#ffb300}
+.small{padding:14px;border:0;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;font-size:17px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
+
 </style>
 </head>
 <body>
@@ -42,6 +59,12 @@ label{font-weight:700}
 <button class="tab" data-p="truthP">💬 真心話</button>
 <button class="tab" data-p="diceP">🎲 骰子</button>
 <button class="tab" data-p="lotP">🎟️ 抽籤</button>
+<button class="tab" data-p="rpsP">✊ 猜拳</button>
+<button class="tab" data-p="kingP">👑 國王</button>
+<button class="tab" data-p="bombP">💣 炸彈</button>
+<button class="tab" data-p="cardP">🃏 撲克牌</button>
+<button class="tab" data-p="mostP">🤔 誰最有可能</button>
+<button class="tab" data-p="actP">🎭 比手畫腳</button>
 </div>
 
 <div class="card">
@@ -78,6 +101,50 @@ label{font-weight:700}
 <input id="lotMax" type="number" value="20" min="2" max="999">
 <button class="big" id="lotBtn">🎟️ 抽一個號碼</button>
 <div class="result" id="lotResult">看看誰是幸運兒！</div>
+</section>
+
+
+<section id="rpsP" class="panel">
+<div class="hint">跟手機猜拳，輸的人喝！也可以大家一起出拳比</div>
+<div class="choiceRow"><button data-rps="0">✊<br><span style="font-size:16px">石頭</span></button><button data-rps="1">✌️<br><span style="font-size:16px">剪刀</span></button><button data-rps="2">✋<br><span style="font-size:16px">布</span></button></div>
+<div class="result" id="rpsResult">出拳吧！</div>
+</section>
+
+<section id="kingP" class="panel">
+<label>參加人數</label><input id="kingCount" type="number" value="6" min="3" max="30">
+<button class="big" id="kingBtn">👑 抽國王指令</button>
+<button class="small" id="kingNumBtn">🎟️ 抽我的號碼（每人自己手機抽）</button>
+<div class="result" id="kingResult">抽到國王的人可以下指令！</div>
+</section>
+
+<section id="bombP" class="panel">
+<div class="hint">1–100 藏一顆炸彈，輪流猜，範圍會縮小，猜中爆炸的人喝！</div>
+<label>猜一個數字</label><input id="bombGuess" type="number" min="1" max="100" placeholder="例如 50">
+<button class="big" id="bombBtn">💣 猜！</button>
+<button class="small" id="bombReset">🔄 重新藏炸彈</button>
+<div class="result" id="bombResult">範圍 1 – 100，開始猜！</div>
+</section>
+
+<section id="cardP" class="panel">
+<div class="cardRow" id="cardRow"><div class="pcard back">🃏</div></div>
+<button class="big" id="drawCardBtn">🃏 抽一張牌</button>
+<div class="row"><button class="big" id="compareBtn">⚔️ 抽兩張比大小</button><button class="big" id="kingCardBtn">👑 國王牌任務</button></div>
+<button class="small" id="bjStart">♠️ 21 點開始</button>
+<div class="row"><button class="small" id="bjHit">➕ 要牌</button><button class="small" id="bjStand">✋ 停牌</button></div>
+<div class="result" id="cardResult">抽牌看看運氣！A 最大、2 最小</div>
+</section>
+
+<section id="mostP" class="panel">
+<button class="big" id="mostBtn">🤔 誰最有可能…</button>
+<button class="small" id="neverBtn">🙋 我有你沒有</button>
+<div class="result" id="mostResult">唸出題目，數到 3 大家一起指！被指最多的人喝</div>
+</section>
+
+<section id="actP" class="panel">
+<div class="hint">一個人看題目比手畫腳，不能說話，其他人猜。60 秒計時！</div>
+<button class="big" id="actBtn">🎭 出題＋開始計時</button>
+<div class="row"><button class="small" id="actOk">✅ 猜對了 +1 分</button><button class="small" id="actSkip">⏭️ 跳過換一題</button></div>
+<div class="result" id="actResult">準備好了嗎？分數 0</div>
 </section>
 
 <div class="share">
@@ -121,20 +188,105 @@ function pick(a){return a[Math.floor(Math.random()*a.length)]}
 $("truthBtn").onclick=()=>$("truthResult").textContent="💬 "+pick(truths);
 $("dareBtn").onclick=()=>$("truthResult").textContent="🔥 "+pick(dares);
 $("randomBtn").onclick=()=>Math.random()<.5?$("truthBtn").click():$("dareBtn").click();
-const faces=["⚀","⚁","⚂","⚃","⚄","⚅"];
-function showDice(vals,shake=false){$("diceRow").innerHTML=vals.map(v=>`<div class="die ${shake?'shake':''}">${faces[v-1]}</div>`).join("")}
+
+const pipMap={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const settle={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
+let diceTurns=[];
+function cubeHTML(v){
+ let faces='';
+ for(let f=1;f<=6;f++){let pips='';for(let i=0;i<9;i++)pips+=`<span class="pip ${pipMap[f].includes(i)?'on':''} ${f===1?'red':''}"></span>`;faces+=`<div class="face f${f}">${pips}</div>`}
+ const [x,y]=settle[v];return `<div class="cubeWrap"><div class="cube" style="transform:rotateX(${x-18}deg) rotateY(${y+24}deg)">${faces}</div></div>`;
+}
+function showDice(vals){$("diceRow").innerHTML=vals.map(cubeHTML).join("");diceTurns=vals.map(()=>({x:0,y:0}))}
 showDice([1,3,6]);
 $("diceBtn").onclick=()=>{
- const n=+$("diceCount").value;$("diceBtn").disabled=true;let t=0;
- const iv=setInterval(()=>{showDice(Array.from({length:n},()=>1+Math.floor(Math.random()*6)),true);if(++t>10){clearInterval(iv);
- const vals=Array.from({length:n},()=>1+Math.floor(Math.random()*6));showDice(vals);
- $("diceResult").textContent=`總點數 ${vals.reduce((a,b)=>a+b,0)} 點！`;$("diceBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(150)}},90);
+ const n=+$("diceCount").value;if($("diceRow").children.length!==n)showDice(Array(n).fill(1));
+ $("diceBtn").disabled=true;$("diceResult").textContent="搖搖搖… 🎲";
+ const vals=Array.from({length:n},()=>1+Math.floor(Math.random()*6));
+ [...$("diceRow").querySelectorAll('.cube')].forEach((cube,i)=>{
+   diceTurns[i].x+=720+Math.floor(Math.random()*3)*360;
+   diceTurns[i].y+=720+Math.floor(Math.random()*3)*360;
+   const [sx,sy]=settle[vals[i]];
+   cube.style.transform=`rotateX(${diceTurns[i].x+sx-18}deg) rotateY(${diceTurns[i].y+sy+24}deg)`;
+ });
+ setTimeout(()=>{const total=vals.reduce((a,b)=>a+b,0);
+  $("diceResult").innerHTML=`🎲 ${vals.join(' + ')}<br>總點數 ${total} 點！`;
+  $("diceBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(150)},1250);
 };
 $("lotBtn").onclick=()=>{
  const max=Math.max(2,+$("lotMax").value||20);let t=0;$("lotBtn").disabled=true;
  const iv=setInterval(()=>{$("lotResult").textContent=1+Math.floor(Math.random()*max);if(++t>12){clearInterval(iv);
  $("lotResult").innerHTML=`🎉 抽中 ${1+Math.floor(Math.random()*max)} 號！`;$("lotBtn").disabled=false}},80);
 };
+
+// 猜拳
+const rpsNames=["✊ 石頭","✌️ 剪刀","✋ 布"];
+document.querySelectorAll('[data-rps]').forEach(b=>b.onclick=()=>{
+ const me=+b.dataset.rps;let t=0;$("rpsResult").textContent="猜拳… ✊✌️✋";
+ const iv=setInterval(()=>{$("rpsResult").textContent="手機出："+rpsNames[Math.floor(Math.random()*3)];
+  if(++t>8){clearInterval(iv);const cpu=Math.floor(Math.random()*3);
+   const win=(me===0&&cpu===1)||(me===1&&cpu===2)||(me===2&&cpu===0);
+   $("rpsResult").innerHTML=`你 ${rpsNames[me]} vs 手機 ${rpsNames[cpu]}<br>`+(me===cpu?"🤝 平手，再來！":win?"🎉 你贏了！手機喝（找個人代喝）":"😱 你輸了，喝一杯！");
+   if(navigator.vibrate)navigator.vibrate(150)}},90);
+});
+// 國王遊戲
+const kingCmds=["指定一個號碼喝一杯","指定兩個號碼一起乾杯","指定一個號碼唱一句歌","指定一個號碼做鬼臉拍照","指定一個號碼說真心話","指定一個號碼跟國王乾杯","指定兩個號碼猜拳，輸的喝","指定一個號碼學動物叫","指定一個號碼跳十秒舞","全體一起乾杯，國王免喝","指定一個號碼喝半杯","指定一個號碼講一個笑話"];
+$("kingBtn").onclick=()=>{const n=Math.max(3,+$("kingCount").value||6);
+ $("kingResult").innerHTML=`👑 國王指令：${pick(kingCmds)}<br><span style="font-size:18px">（號碼 1–${n}，抽到國王的人下令）</span>`};
+$("kingNumBtn").onclick=()=>{const n=Math.max(3,+$("kingCount").value||6);
+ $("kingResult").innerHTML=Math.random()<1/n?"👑 你是國王！快下指令！":`🎟️ 你的號碼是 ${1+Math.floor(Math.random()*n)} 號，記好別說出來！`};
+// 數字炸彈
+let bomb=1+Math.floor(Math.random()*100),bLo=1,bHi=100;
+function bombReset(){bomb=1+Math.floor(Math.random()*100);bLo=1;bHi=100;$("bombResult").textContent="範圍 1 – 100，開始猜！"}
+$("bombReset").onclick=bombReset;
+$("bombBtn").onclick=()=>{const g=+$("bombGuess").value;
+ if(!g||g<bLo||g>bHi){$("bombResult").textContent=`請猜 ${bLo} – ${bHi} 之間的數字！`;return}
+ if(g===bomb){$("bombResult").innerHTML=`💥 BOOM！炸彈就是 ${bomb}，猜中的人喝！`;if(navigator.vibrate)navigator.vibrate([200,100,200]);setTimeout(bombReset,2500);return}
+ if(g<bomb)bLo=g+1;else bHi=g-1;
+ $("bombResult").innerHTML=`${g<bomb?'⬆️ 太小了':'⬇️ 太大了'}<br>範圍縮小：${bLo} – ${bHi}，換下一位！`;$("bombGuess").value=""};
+// 誰最有可能 / 我有你沒有
+const mostQs=["誰最有可能遲到？","誰最有可能半夜吃宵夜？","誰最有可能把手機掉進馬桶？","誰最有可能在KTV搶麥克風？","誰最有可能睡過頭錯過飛機？","誰最有可能中樂透？","誰最有可能被自己的笑話笑死？","誰最有可能養十隻貓？","誰最有可能去環遊世界？","誰最有可能忘記朋友生日？","誰最有可能喝醉跳舞？","誰最有可能成為網紅？","誰最有可能在電梯裡放屁裝沒事？","誰最有可能一天喝五杯手搖？","誰最有可能把車鑰匙鎖在車裡？"];
+const neverQs=["我從來沒有熬夜追劇到天亮","我從來沒有在公共場合跌倒","我從來沒有吃過臭豆腐","我從來沒有唱歌唱到燒聲","我從來沒有忘記帶錢包出門","我從來沒有被蚊子叮到睡不著","我從來沒有在電影院睡著","我從來沒有把訊息傳錯人","我從來沒有一天沒滑手機","我從來沒有吃辣吃到哭","我從來沒有迷路超過一小時","我從來沒有在浴室唱歌被鄰居聽到"];
+$("mostBtn").onclick=()=>{$("mostResult").innerHTML=`🤔 ${pick(mostQs)}<br><span style="font-size:18px">3、2、1 一起指！被指最多的人喝</span>`};
+$("neverBtn").onclick=()=>{$("mostResult").innerHTML=`🙋 ${pick(neverQs)}<br><span style="font-size:18px">有做過的人喝！</span>`};
+// 比手畫腳
+const actTopics=["打籃球","刷牙","騎機車","吃拉麵","跳繩","游泳","彈吉他","釣魚","打麻將","洗頭","開車","唱KTV","打羽毛球","做瑜珈","遛狗","煮火鍋","滑手機","拍照","打噴嚏","跳舞","踢足球","化妝","修理東西","喝珍珠奶茶","玩飛鏢","騎腳踏車","打桌球","睡覺打呼","剪頭髮","釣蝦"];
+let actScore=0,actTimer=null;
+function actNext(){clearInterval(actTimer);let sec=60;const topic=pick(actTopics);
+ $("actResult").innerHTML=`🎭 題目：${topic}<br><span style="font-size:18px">⏰ ${sec} 秒｜分數 ${actScore}</span>`;
+ actTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(actTimer);$("actResult").innerHTML=`⏰ 時間到！題目是「${topic}」<br>分數 ${actScore}，沒猜對的人喝！`;if(navigator.vibrate)navigator.vibrate(300)}
+  else $("actResult").innerHTML=`🎭 題目：${topic}<br><span style="font-size:18px">⏰ ${sec} 秒｜分數 ${actScore}</span>`},1000)}
+$("actBtn").onclick=()=>{actScore=0;actNext()};
+$("actOk").onclick=()=>{actScore++;actNext()};
+$("actSkip").onclick=actNext;
+// 撲克牌
+const suits=[["♠️",0],["♥️",1],["♦️",1],["♣️",0]];
+const ranks=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+function drawCard(){const s=suits[Math.floor(Math.random()*4)];const r=Math.floor(Math.random()*13);
+ return {suit:s[0],red:s[1],rank:ranks[r],value:r===0?14:r+1,bj:r===0?11:Math.min(r+1,10)}}
+function cardHTML(c){return `<div class="pcard ${c.red?'red':''}"><div class="corner">${c.rank}<br>${c.suit}</div><div class="suitBig">${c.suit}</div><div class="corner b">${c.rank}<br>${c.suit}</div></div>`}
+$("drawCardBtn").onclick=()=>{const c=drawCard();$("cardRow").innerHTML=cardHTML(c);
+ $("cardResult").textContent=`抽到 ${c.suit} ${c.rank}！`+(c.rank==="K"?" 👑 國王牌，指定一個人喝！":c.rank==="A"?" 🌟 最大牌，全場乾杯！":"")};
+$("compareBtn").onclick=()=>{const a=drawCard(),b=drawCard();$("cardRow").innerHTML=cardHTML(a)+cardHTML(b);
+ $("cardResult").innerHTML=a.value===b.value?"🤝 一樣大，平手再抽！":`⚔️ ${a.suit}${a.rank} vs ${b.suit}${b.rank}<br>${a.value>b.value?"左邊贏！右邊喝":"右邊贏！左邊喝"}`};
+const cardTasks=["K 國王：指定一個人喝一杯","Q 皇后：女生免喝，男生乾杯","J 王子：跟左邊的人乾杯","A：全場一起乾杯","紅色牌：自己喝半杯","黑色牌：指定下一位抽牌","數字牌：唸出數字，大家倒數乾杯","J/Q/K：做一個帥氣姿勢拍照"];
+$("kingCardBtn").onclick=()=>{const c=drawCard();$("cardRow").innerHTML=cardHTML(c);
+ $("cardResult").innerHTML=`${c.suit} ${c.rank}<br>${pick(cardTasks)}`};
+// 21點
+let bjHand=[],bjOn=false;
+function bjScore(h){let s=h.reduce((a,c)=>a+c.bj,0);let aces=h.filter(c=>c.rank==="A").length;
+ while(s>21&&aces>0){s-=10;aces--}return s}
+function bjShow(msg){$("cardRow").innerHTML=bjHand.map(cardHTML).join("");
+ $("cardResult").innerHTML=`你的點數 ${bjScore(bjHand)}<br>${msg}`}
+$("bjStart").onclick=()=>{bjHand=[drawCard(),drawCard()];bjOn=true;
+ bjShow(bjScore(bjHand)===21?"🎉 21 點！Blackjack，全場喝！":"要牌還是停牌？");if(bjScore(bjHand)===21)bjOn=false};
+$("bjHit").onclick=()=>{if(!bjOn){$("cardResult").textContent="先按「21 點開始」喔！";return}
+ bjHand.push(drawCard());const s=bjScore(bjHand);
+ if(s>21){bjOn=false;bjShow("💥 爆了！超過 21，你喝一杯")}else bjShow(s===21?"🎉 剛好 21 點！":"要牌還是停牌？");if(s===21)bjOn=false};
+$("bjStand").onclick=()=>{if(!bjOn){$("cardResult").textContent="先按「21 點開始」喔！";return}
+ bjOn=false;const mine=bjScore(bjHand);let dealer=[drawCard(),drawCard()];
+ while(bjScore(dealer)<17)dealer.push(drawCard());const d=bjScore(dealer);
+ bjShow(`莊家 ${d} 點（${dealer.map(c=>c.suit+c.rank).join(' ')}）<br>`+(d>21?"🎉 莊家爆了，你贏！":mine>d?"🎉 你贏了！":mine===d?"🤝 平手":"😱 莊家贏，你喝一杯"))};
 try{new QRCode($("qrcode"),{text:location.href,width:170,height:170})}catch(e){}
 $("shareBtn").onclick=async()=>{
  const data={title:"派對小遊戲",text:"一起來玩派對小遊戲！",url:location.href};
