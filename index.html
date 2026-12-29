@@ -34,6 +34,7 @@
         .badge-note { background: #f59e0b; }
         .badge-nb { background: #10b981; }
         .badge-notice { background: #7c3aed; }
+        .badge-contact { background: #0891b2; }
 
         /* 主程式雙欄佈局 */
         .app-container { display: flex; flex-grow: 1; gap: 20px; overflow: hidden; width: 100%; flex: 1; min-height: 0; }
@@ -78,14 +79,14 @@
 
         /* 頁籤系統 */
         .tabs { display: flex; border-bottom: 2px solid #ccc; margin-bottom: 15px; flex-shrink: 0; flex-wrap: wrap; gap: 2px;}
-        .tab-btn { background: none; border: none; padding: 9px 12px; font-size: 14px; cursor: pointer; color: #666; border-radius: 8px 8px 0 0; margin-bottom: -2px; font-weight: bold; white-space: nowrap;}
+        .tab-btn { background: none; border: none; padding: 9px 8px; font-size: 14px; cursor: pointer; color: #666; border-radius: 8px 8px 0 0; margin-bottom: -2px; font-weight: bold; white-space: nowrap; flex: 1 1 42%; text-align: center; box-sizing: border-box; }
         .tab-btn.active { background: #0066cc; color: white; border: 2px solid #0066cc; border-bottom: none; }
         .tab-content { display: none; flex-direction: column; flex-grow: 1; overflow-y: auto;}
         .tab-content.active { display: flex; }
 
         /* 便利貼樣式 */
         .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; flex-shrink: 0;}
-        textarea, input[type="text"], select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; resize: vertical; font-size: 14px; box-sizing: border-box; font-family: inherit;}
+        textarea, input[type="text"], input[type="tel"], input[type="email"], input[type="search"], select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; resize: vertical; font-size: 14px; box-sizing: border-box; font-family: inherit;}
         input[type="datetime-local"], input[type="time"], input[type="date"] { padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-family: inherit; font-size: 14px; box-sizing: border-box;}
         button.primary-btn { background: #0066cc; color: white; border: none; padding: 10px; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold;}
         button.primary-btn:hover { background: #0052a3; }
@@ -160,6 +161,18 @@
         .notice-card.ongoing { border-left-color:#16a34a; }
         .notice-remark { font-size: 13px; color: #4a5568; background: #faf5ff; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; line-height: 1.45; }
 
+        /* 📇 通訊錄樣式 */
+        .contact-form-card { background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #ddd; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; flex-shrink: 0; }
+        .contact-search { margin-bottom: 12px; flex-shrink: 0; }
+        .contact-card { background: #ffffff; border: 1px solid #a5f3fc; border-left: 4px solid #0891b2; border-radius: 8px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+        .contact-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(8,145,178,0.14); }
+        .contact-card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .contact-name { font-weight: bold; font-size: 16px; color: #164e63; word-break: break-word; }
+        .contact-meta { display: flex; flex-direction: column; gap: 5px; font-size: 14px; color: #2d3748; line-height: 1.45; word-break: break-word; }
+        .contact-phone-link { color: #0369a1; font-weight: bold; text-decoration: none; font-size: 15px; }
+        .contact-phone-link:hover { text-decoration: underline; }
+        .contact-remark { font-size: 13px; color: #4a5568; background: #ecfeff; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; line-height: 1.45; margin-top: 8px; }
+
         /* 彈出彈窗 */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;}
         .modal { background: white; padding: 25px; border-radius: 10px; width: 90%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;}
@@ -196,7 +209,7 @@
 
     <div class="top-bar">
         <div class="search-wrapper">
-            <input type="text" id="globalSearchInput" class="search-input" placeholder="🔍 輸入關鍵字，一鍵搜穿行事曆、便利貼、會議筆記本、施工通知單..." oninput="performGlobalSearch()">
+            <input type="text" id="globalSearchInput" class="search-input" placeholder="🔍 輸入關鍵字，一鍵搜穿行事曆、便利貼、會議筆記本、施工通知單、通訊錄..." oninput="performGlobalSearch()">
             <div id="searchResultsPanel" class="search-results-box"></div>
         </div>
 
@@ -239,6 +252,7 @@
                 <button class="tab-btn active" id="btnTabSticky" onclick="switchTab('sticky')">📝 智慧便利貼</button>
                 <button class="tab-btn" id="btnTabNotebook" onclick="switchTab('notebook')">📓 會議筆記本</button>
                 <button class="tab-btn" id="btnTabNotice" onclick="switchTab('notice')">🛠️ 施工通知單</button>
+                <button class="tab-btn" id="btnTabContacts" onclick="switchTab('contacts')">📇 通訊錄</button>
             </div>
 
             <!-- 頁籤 1：智慧便利貼區域 -->
@@ -361,6 +375,44 @@
 
                 <div id="noticeListContainer"></div>
             </div>
+
+            <!-- 頁籤 4：通訊錄區域 (姓名 + 電話/分機 + 通訊地址 + 備註) -->
+            <div id="tabContacts" class="tab-content">
+                <div class="contact-form-card">
+                    <input type="hidden" id="editingContactId" value="">
+                    <div>
+                        <label class="field-label" for="contactName">👤 姓名</label>
+                        <input type="text" id="contactName" placeholder="例如：郭倪萍 / 內科部門診">
+                    </div>
+                    <div>
+                        <label class="field-label" for="contactPhone">☎️ 電話或分機</label>
+                        <input type="tel" id="contactPhone" placeholder="例如：267283、02-23123456 分機 123、0912345678">
+                    </div>
+                    <div>
+                        <label class="field-label" for="contactEmail">✉️ Email</label>
+                        <input type="email" id="contactEmail" placeholder="例如：name@example.com（可不填）">
+                    </div>
+                    <div>
+                        <label class="field-label" for="contactAddress">🏠 通訊地址</label>
+                        <input type="text" id="contactAddress" placeholder="輸入通訊地址（可不填）">
+                    </div>
+                    <div>
+                        <label class="field-label" for="contactRemark">📝 備註</label>
+                        <textarea id="contactRemark" rows="2" placeholder="輸入單位、職稱或其他備註（可不填）"></textarea>
+                    </div>
+                    <button type="button" class="primary-btn" id="btnSaveContact" onclick="addOrUpdateContact()">新增聯絡人</button>
+                    <button type="button" class="secondary-btn" id="btnCancelContactEdit" onclick="clearContactForm()" style="display: none;">取消編輯</button>
+                </div>
+
+                <input type="search" id="contactSearchInput" class="contact-search" placeholder="🔍 搜尋姓名、電話、分機或 Email..." oninput="renderContacts()">
+
+                <div class="board-header">
+                    <span style="font-weight: bold; color: #555;">聯絡人清單</span>
+                    <span id="contactCountText" style="font-size: 13px; color: #718096;"></span>
+                </div>
+
+                <div id="contactListContainer"></div>
+            </div>
         </div>
     </div>
 
@@ -480,6 +532,7 @@
             localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
             localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
             localStorage.setItem('myConstructionNotices', JSON.stringify(window.constructionNotices));
+            localStorage.setItem('myContacts', JSON.stringify(window.contacts));
 
             if (!currentUser || isApplyingRemoteData) return;
 
@@ -490,6 +543,7 @@
                     notes: window.notes,
                     meetingNotes: window.meetingNotes,
                     constructionNotices: window.constructionNotices,
+                    contacts: window.contacts,
                     updatedAt: Date.now()
                 });
                 await set(ref(db, `users/${currentUser.uid}/workbench`), payload);
@@ -661,12 +715,17 @@
                     window.notes = Array.isArray(remoteData.notes) ? remoteData.notes : [];
                     window.meetingNotes = Array.isArray(remoteData.meetingNotes) ? remoteData.meetingNotes : [];
                     window.constructionNotices = Array.isArray(remoteData.constructionNotices) ? remoteData.constructionNotices : [];
+                    const remoteHasContacts = Array.isArray(remoteData.contacts);
+                    if (remoteHasContacts) {
+                        window.contacts = remoteData.contacts;
+                    }
                     window.normalizeAllCollections();
 
                     localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
                     localStorage.setItem('myStickyNotes', JSON.stringify(window.notes));
                     localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
                     localStorage.setItem('myConstructionNotices', JSON.stringify(window.constructionNotices));
+                    localStorage.setItem('myContacts', JSON.stringify(window.contacts));
 
                     window.renderCalendar();
                     window.renderNotes();
@@ -676,8 +735,14 @@
                     if (document.getElementById('tabNotice').classList.contains('active')) {
                         window.renderConstructionNotices();
                     }
+                    if (document.getElementById('tabContacts').classList.contains('active') && window.renderContacts) {
+                        window.renderContacts();
+                    }
                     window.checkAndTriggerReminders();
                     isApplyingRemoteData = false;
+                    if (!remoteHasContacts && window.contacts.length > 0) {
+                        await window.persistAllData();
+                    }
                     setSyncBadge(`✅ 已即時同步 (${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
                 } else {
                     await window.persistAllData();
@@ -730,6 +795,7 @@
         window.notes = JSON.parse(localStorage.getItem('myStickyNotes')) || [];
         window.meetingNotes = JSON.parse(localStorage.getItem('myMeetingNotes')) || [];
         window.constructionNotices = JSON.parse(localStorage.getItem('myConstructionNotices')) || [];
+        window.contacts = JSON.parse(localStorage.getItem('myContacts')) || [];
 
         // 存放已勾選要分享的便利貼 ID（僅存在目前工作階段，不同步到雲端）
         let selectedShareNoteIds = new Set();
@@ -758,6 +824,15 @@
                 if (m.content === undefined) m.content = '';
                 if (m.title === undefined) m.title = '未命名會議';
             });
+            if (!Array.isArray(window.contacts)) window.contacts = [];
+            window.contacts.forEach(c => {
+                if (!c.id) c.id = 'contact-' + Math.random() + Date.now();
+                if (c.name === undefined) c.name = '';
+                if (c.phone === undefined) c.phone = '';
+                if (c.email === undefined) c.email = '';
+                if (c.address === undefined) c.address = '';
+                if (c.remark === undefined) c.remark = '';
+            });
             window.constructionNotices.forEach(cn => {
                 if (!cn.id) cn.id = 'notice-' + Math.random() + Date.now();
                 if (!cn.issueDate) cn.issueDate = getTodayDateStr();
@@ -783,7 +858,8 @@
                 calendarTasks: window.calendarTasks,
                 notes: window.notes,
                 meetingNotes: window.meetingNotes,
-                constructionNotices: window.constructionNotices
+                constructionNotices: window.constructionNotices,
+                contacts: window.contacts
             };
             let blob = new Blob([JSON.stringify(dataBundle)], { type: "application/json" });
             let url = URL.createObjectURL(blob);
@@ -805,6 +881,7 @@
                             window.notes = imported.notes;
                             window.meetingNotes = imported.meetingNotes;
                             window.constructionNotices = Array.isArray(imported.constructionNotices) ? imported.constructionNotices : [];
+                            if (Array.isArray(imported.contacts)) window.contacts = imported.contacts;
                             await window.persistAllData();
                             alert("🎉 資料同步成功！");
                             location.reload();
@@ -874,19 +951,33 @@
                     panel.innerHTML += `<div class="search-item click-action" onclick="jumpToNoticeFromSearch('${notice.id}')"><span class="search-badge badge-notice">🛠️ 施工單</span><strong>${escapeHTML(notice.area || '未填區域')}</strong> (${escapeHTML(periodStr)})</div>`;
                 }
             });
+            window.contacts.forEach(contact => {
+                const matchName = (contact.name || '').toLowerCase().includes(query);
+                const matchPhone = (contact.phone || '').toLowerCase().includes(query);
+                const matchEmail = (contact.email || '').toLowerCase().includes(query);
+                const matchAddress = (contact.address || '').toLowerCase().includes(query);
+                const matchRemark = (contact.remark || '').toLowerCase().includes(query);
+                if (matchName || matchPhone || matchEmail || matchAddress || matchRemark) {
+                    totalMatches++;
+                    panel.innerHTML += `<div class="search-item click-action" onclick="jumpToContactFromSearch('${contact.id}')"><span class="search-badge badge-contact">📇 通訊錄</span><strong>${escapeHTML(contact.name || '未填姓名')}</strong>${contact.phone ? ' ☎️ ' + escapeHTML(contact.phone) : ''}</div>`;
+                }
+            });
             if (totalMatches > 0) { panel.style.display = 'block'; } else { panel.innerHTML = `<div class="search-item" style="color:#999; text-align:center;">無相符資料</div>`; panel.style.display = 'block'; }
         }
         function jumpToMeetingNoteFromSearch(index) { switchTab('notebook'); openNoteEditor(index); document.getElementById('globalSearchInput').value = ''; document.getElementById('searchResultsPanel').style.display = 'none'; }
         function jumpToNoticeFromSearch(noticeId) { switchTab('notice'); openNoticeModifyMode(noticeId); document.getElementById('globalSearchInput').value = ''; document.getElementById('searchResultsPanel').style.display = 'none'; }
+        function jumpToContactFromSearch(contactId) { switchTab('contacts'); openContactModifyMode(contactId); document.getElementById('globalSearchInput').value = ''; document.getElementById('searchResultsPanel').style.display = 'none'; }
         document.addEventListener('click', function(e) { const wrapper = document.querySelector('.search-wrapper'); if (wrapper && !wrapper.contains(e.target)) { document.getElementById('searchResultsPanel').style.display = 'none'; } });
 
         function switchTab(tabName) {
             document.getElementById('btnTabSticky').classList.remove('active');
             document.getElementById('btnTabNotebook').classList.remove('active');
             document.getElementById('btnTabNotice').classList.remove('active');
+            document.getElementById('btnTabContacts').classList.remove('active');
             document.getElementById('tabSticky').classList.remove('active');
             document.getElementById('tabNotebook').classList.remove('active');
             document.getElementById('tabNotice').classList.remove('active');
+            document.getElementById('tabContacts').classList.remove('active');
 
             if (tabName === 'sticky') {
                 document.getElementById('btnTabSticky').classList.add('active');
@@ -902,6 +993,10 @@
                     resetNoticeDefaultDates();
                 }
                 renderConstructionNotices();
+            } else if (tabName === 'contacts') {
+                document.getElementById('btnTabContacts').classList.add('active');
+                document.getElementById('tabContacts').classList.add('active');
+                renderContacts();
             }
         }
 
@@ -1817,6 +1912,160 @@
         }
         window.renderConstructionNotices = renderConstructionNotices;
 
+
+        // ====== 📇 通訊錄管理核心 ======
+        function buildContactText(contact) {
+            const lines = [`📇 ${contact.name || '未填姓名'}`];
+            if ((contact.phone || '').trim()) lines.push(`☎️ 電話/分機：${contact.phone.trim()}`);
+            if ((contact.email || '').trim()) lines.push(`✉️ Email：${contact.email.trim()}`);
+            if ((contact.address || '').trim()) lines.push(`🏠 通訊地址：${contact.address.trim()}`);
+            if ((contact.remark || '').trim()) lines.push(`📝 備註：${contact.remark.trim()}`);
+            return lines.join('\n');
+        }
+
+        function contactTelHref(phone) {
+            const raw = String(phone || '').trim();
+            if (!raw) return '';
+            const extMatch = raw.match(/(?:分機|ext\.?|#)\s*([0-9]+)/i);
+            const mainPart = extMatch ? raw.slice(0, extMatch.index) : raw;
+            const main = mainPart.replace(/[^0-9+*#]/g, '');
+            if (!main) return '';
+            return 'tel:' + main + (extMatch ? ';ext=' + extMatch[1] : '');
+        }
+
+        async function addOrUpdateContact() {
+            const btn = document.getElementById('btnSaveContact');
+            if (btn.disabled) return;
+            const targetId = document.getElementById('editingContactId').value;
+            const name = document.getElementById('contactName').value.trim();
+            const phone = document.getElementById('contactPhone').value.trim();
+            const email = document.getElementById('contactEmail').value.trim();
+            const address = document.getElementById('contactAddress').value.trim();
+            const remark = document.getElementById('contactRemark').value.trim();
+            if (!name) { alert("請填寫姓名！"); return; }
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { alert("Email 格式不正確，請檢查！"); return; }
+            btn.disabled = true;
+            try {
+                if (targetId) {
+                    const idx = window.contacts.findIndex(c => c.id === targetId);
+                    if (idx !== -1) window.contacts[idx] = { ...window.contacts[idx], name, phone, email, address, remark };
+                } else {
+                    window.contacts.unshift({ id: 'contact-' + Date.now() + Math.random(), name, phone, email, address, remark });
+                }
+                await window.persistAllData();
+                clearContactForm();
+                renderContacts();
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function openContactModifyMode(contactId) {
+            const contact = window.contacts.find(c => c.id === contactId);
+            if (!contact) return;
+            document.getElementById('editingContactId').value = contact.id;
+            document.getElementById('contactName').value = contact.name || '';
+            document.getElementById('contactPhone').value = contact.phone || '';
+            document.getElementById('contactEmail').value = contact.email || '';
+            document.getElementById('contactAddress').value = contact.address || '';
+            document.getElementById('contactRemark').value = contact.remark || '';
+            document.getElementById('btnSaveContact').innerText = '💾 儲存聯絡人修改';
+            document.getElementById('btnSaveContact').style.background = '#0e7490';
+            document.getElementById('btnCancelContactEdit').style.display = 'block';
+            document.getElementById('tabContacts').scrollTop = 0;
+        }
+
+        function clearContactForm() {
+            document.getElementById('editingContactId').value = '';
+            document.getElementById('contactName').value = '';
+            document.getElementById('contactPhone').value = '';
+            document.getElementById('contactEmail').value = '';
+            document.getElementById('contactAddress').value = '';
+            document.getElementById('contactRemark').value = '';
+            document.getElementById('btnSaveContact').innerText = '新增聯絡人';
+            document.getElementById('btnSaveContact').style.background = '#0066cc';
+            document.getElementById('btnCancelContactEdit').style.display = 'none';
+        }
+
+        async function deleteContactById(contactId) {
+            if (confirm("確定刪除此聯絡人嗎？")) {
+                window.contacts = window.contacts.filter(c => c.id !== contactId);
+                await window.persistAllData();
+                if (document.getElementById('editingContactId').value === contactId) clearContactForm();
+                renderContacts();
+            }
+        }
+
+        async function copyContact(contactId) {
+            const contact = window.contacts.find(c => c.id === contactId);
+            if (!contact) return;
+            try {
+                await copyTextToClipboard(buildContactText(contact));
+                alert("📋 已複製聯絡人資料！");
+            } catch (e) {
+                alert("複製失敗，請重試。");
+            }
+        }
+
+        function shareContactToLine(contactId) {
+            const contact = window.contacts.find(c => c.id === contactId);
+            if (!contact) return;
+            const lineUrl = `https://line.me/R/msg/text/?${encodeURIComponent(buildContactText(contact))}`;
+            window.open(lineUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function renderContacts() {
+            const container = document.getElementById('contactListContainer');
+            if (!container) return;
+            const query = (document.getElementById('contactSearchInput')?.value || '').trim().toLowerCase();
+            const sorted = [...(window.contacts || [])].sort((a, b) =>
+                String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant'));
+            const filtered = query ? sorted.filter(c =>
+                [c.name, c.phone, c.email, c.address, c.remark].some(v => String(v || '').toLowerCase().includes(query))) : sorted;
+            const countEl = document.getElementById('contactCountText');
+            if (countEl) countEl.textContent = query ? `找到 ${filtered.length} / 共 ${sorted.length} 人` : `共 ${sorted.length} 人`;
+            container.innerHTML = '';
+            if (sorted.length === 0) {
+                container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">目前沒有任何聯絡人</p>`;
+                return;
+            }
+            if (filtered.length === 0) {
+                container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">找不到符合「${escapeHTML(query)}」的聯絡人</p>`;
+                return;
+            }
+            filtered.forEach((contact) => {
+                const div = document.createElement('div');
+                div.className = 'contact-card';
+                div.onclick = () => openContactModifyMode(contact.id);
+                const href = contactTelHref(contact.phone);
+                const phoneHTML = (contact.phone || '').trim()
+                    ? (href
+                        ? `<div>☎️ <a class="contact-phone-link" href="${escapeHTML(href)}" onclick="event.stopPropagation()">${escapeHTML(contact.phone.trim())}</a></div>`
+                        : `<div>☎️ ${escapeHTML(contact.phone.trim())}</div>`)
+                    : '';
+                const emailHTML = (contact.email || '').trim()
+                    ? `<div>✉️ <a class="contact-phone-link" href="mailto:${escapeHTML(contact.email.trim())}" onclick="event.stopPropagation()">${escapeHTML(contact.email.trim())}</a></div>` : '';
+                const addressHTML = (contact.address || '').trim()
+                    ? `<div>🏠 ${escapeHTML(contact.address.trim())}</div>` : '';
+                const remarkHTML = (contact.remark || '').trim()
+                    ? `<div class="contact-remark"><strong>備註：</strong>${escapeHTML(contact.remark.trim())}</div>` : '';
+                div.innerHTML = `
+                    <div class="contact-card-header">
+                        <div class="contact-name">👤 ${escapeHTML(contact.name || '未填姓名')}</div>
+                        <div class="note-header-right">
+                            <button type="button" class="card-share-btn" title="複製聯絡人資料" onclick="event.stopPropagation(); copyContact('${contact.id}')">📋</button>
+                            <button type="button" class="card-share-btn" title="分享至 LINE" onclick="event.stopPropagation(); shareContactToLine('${contact.id}')">LINE</button>
+                            <button type="button" class="delete-btn" title="刪除聯絡人" onclick="event.stopPropagation(); deleteContactById('${contact.id}')">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="contact-meta">${phoneHTML}${emailHTML}${addressHTML}</div>
+                    ${remarkHTML}
+                `;
+                container.appendChild(div);
+            });
+        }
+        window.renderContacts = renderContacts;
+
         function checkAndTriggerReminders() {
             let nowTime = new Date().getTime();
             window.calendarTasks.forEach((task) => {
@@ -1840,6 +2089,7 @@
         switchCalendarView(calendarViewMode);
         renderNotes();
         renderConstructionNotices();
+        renderContacts();
         checkAndTriggerReminders(); 
     </script>
 </body>
