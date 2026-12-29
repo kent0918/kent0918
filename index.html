@@ -179,6 +179,14 @@
         .contact-cat-公司同事 { background: #dcfce7; color: #166534; }
         .contact-cat-工班人員 { background: #ffedd5; color: #9a3412; }
         .contact-cat-其他 { background: #e5e7eb; color: #374151; }
+        .contact-cat-custom { background: #fae8ff; color: #86198f; }
+        .contact-custom-cat-box { background: #fff; padding: 12px 15px; border-radius: 8px; border: 1px dashed #d8b4fe; margin-bottom: 12px; flex-shrink: 0; }
+        .contact-custom-cat-row { display: flex; gap: 8px; margin-top: 8px; }
+        .contact-custom-cat-row input { flex: 1; min-width: 0; }
+        .contact-custom-cat-row button { flex-shrink: 0; }
+        .contact-custom-cat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .contact-custom-cat-chip { display: inline-flex; align-items: center; gap: 6px; background: #fae8ff; color: #86198f; border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 13px; font-weight: bold; }
+        .contact-custom-cat-chip button { border: none; background: #fff; color: #a21caf; border-radius: 999px; width: 22px; height: 22px; cursor: pointer; font-weight: bold; line-height: 1; }
         .contact-remark { font-size: 13px; color: #4a5568; background: #ecfeff; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; line-height: 1.45; margin-top: 8px; }
 
         /* 彈出彈窗 */
@@ -428,6 +436,15 @@
                     <input type="file" id="contactCsvInput" style="display: none;" accept=".csv,text/csv" onchange="importContactsCSV(event)">
                 </div>
 
+                <div class="contact-custom-cat-box">
+                    <label class="field-label" for="newContactCategoryInput">🏷️ 自訂分類（例如：家人、朋友、廠商）</label>
+                    <div class="contact-custom-cat-row">
+                        <input type="text" id="newContactCategoryInput" maxlength="20" placeholder="輸入新分類名稱" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomContactCategory();}">
+                        <button type="button" class="btn-outline" onclick="addCustomContactCategory()">＋ 新增分類</button>
+                    </div>
+                    <div class="contact-custom-cat-chips" id="customContactCategoryChips"></div>
+                </div>
+
                 <input type="search" id="contactSearchInput" class="contact-search" placeholder="🔍 搜尋姓名、電話、分機或 Email（可與分類篩選疊加）..." oninput="renderContacts()">
 
                 <div class="contact-filter-bar" id="contactFilterBar">
@@ -565,6 +582,7 @@
             localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
             localStorage.setItem('myConstructionNotices', JSON.stringify(window.constructionNotices));
             localStorage.setItem('myContacts', JSON.stringify(window.contacts));
+            localStorage.setItem('myContactCustomCategories', JSON.stringify(window.contactCustomCategories || []));
 
             if (!currentUser || isApplyingRemoteData) return;
 
@@ -576,6 +594,7 @@
                     meetingNotes: window.meetingNotes,
                     constructionNotices: window.constructionNotices,
                     contacts: window.contacts,
+                    contactCustomCategories: window.contactCustomCategories || [],
                     updatedAt: Date.now()
                 });
                 await set(ref(db, `users/${currentUser.uid}/workbench`), payload);
@@ -751,6 +770,10 @@
                     if (remoteHasContacts) {
                         window.contacts = remoteData.contacts;
                     }
+                    const remoteHasCustomCategories = Array.isArray(remoteData.contactCustomCategories);
+                    if (remoteHasCustomCategories) {
+                        window.contactCustomCategories = remoteData.contactCustomCategories;
+                    }
                     window.normalizeAllCollections();
 
                     localStorage.setItem('myCalendarTasks', JSON.stringify(window.calendarTasks));
@@ -758,6 +781,7 @@
                     localStorage.setItem('myMeetingNotes', JSON.stringify(window.meetingNotes));
                     localStorage.setItem('myConstructionNotices', JSON.stringify(window.constructionNotices));
                     localStorage.setItem('myContacts', JSON.stringify(window.contacts));
+                    localStorage.setItem('myContactCustomCategories', JSON.stringify(window.contactCustomCategories || []));
 
                     window.renderCalendar();
                     window.renderNotes();
@@ -772,7 +796,7 @@
                     }
                     window.checkAndTriggerReminders();
                     isApplyingRemoteData = false;
-                    if (!remoteHasContacts && window.contacts.length > 0) {
+                    if ((!remoteHasContacts && window.contacts.length > 0) || (!remoteHasCustomCategories && (window.contactCustomCategories || []).length > 0)) {
                         await window.persistAllData();
                     }
                     setSyncBadge(`✅ 已即時同步 (${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
@@ -828,19 +852,43 @@
         window.meetingNotes = JSON.parse(localStorage.getItem('myMeetingNotes')) || [];
         window.constructionNotices = JSON.parse(localStorage.getItem('myConstructionNotices')) || [];
         window.contacts = JSON.parse(localStorage.getItem('myContacts')) || [];
+        try { window.contactCustomCategories = JSON.parse(localStorage.getItem('myContactCustomCategories')) || []; }
+        catch (e) { window.contactCustomCategories = []; }
 
         // 存放已勾選要分享的便利貼 ID（僅存在目前工作階段，不同步到雲端）
         let selectedShareNoteIds = new Set();
 
         const CONTACT_CATEGORIES = ['臺大院方', '公司同事', '工班人員', '其他'];
-        function normalizeContactCategoryValue(v) {
-            const t = String(v || '').trim();
-            if (CONTACT_CATEGORIES.includes(t)) return t;
-            if (/臺大|台大|院方/.test(t)) return '臺大院方';
-            if (/公司|同事/.test(t)) return '公司同事';
-            if (/工班|施工/.test(t)) return '工班人員';
-            return '';
+        function sanitizeContactCustomCategories(list) {
+            const out = [];
+            (Array.isArray(list) ? list : []).forEach(v => {
+                const t = String(v || '').trim().slice(0, 20);
+                if (t && t !== '全部' && !CONTACT_CATEGORIES.includes(t) && !out.includes(t)) out.push(t);
+            });
+            return out;
         }
+        function getContactCategories() {
+            const custom = sanitizeContactCustomCategories(window.contactCustomCategories);
+            return ['臺大院方', '公司同事', '工班人員', ...custom, '其他'];
+        }
+        function ensureContactCustomCategory(name) {
+            const t = String(name || '').trim().slice(0, 20);
+            if (!t || t === '全部' || CONTACT_CATEGORIES.includes(t)) return false;
+            window.contactCustomCategories = sanitizeContactCustomCategories(window.contactCustomCategories);
+            if (window.contactCustomCategories.includes(t)) return false;
+            window.contactCustomCategories.push(t);
+            return true;
+        }
+        function normalizeContactCategoryValue(v) {
+            const t = String(v || '').trim().slice(0, 20);
+            if (!t || t === '全部') return '';
+            if (getContactCategories().includes(t)) return t;
+            if (/^(臺大|台大|院方|臺大院方|台大院方)$/.test(t)) return '臺大院方';
+            if (/^(公司|同事|公司同事)$/.test(t)) return '公司同事';
+            if (/^(工班|施工|工班人員|施工人員)$/.test(t)) return '工班人員';
+            return t; // 未知分類視為自訂分類（CSV 匯入/雲端舊資料不遺失）
+        }
+        window.getContactCategories = getContactCategories;
         function inferContactCategory(c) {
             const valid = normalizeContactCategoryValue(c && c.category);
             if (valid) return valid;
@@ -876,6 +924,7 @@
                 if (m.content === undefined) m.content = '';
                 if (m.title === undefined) m.title = '未命名會議';
             });
+            window.contactCustomCategories = sanitizeContactCustomCategories(window.contactCustomCategories);
             if (!Array.isArray(window.contacts)) window.contacts = [];
             window.contacts.forEach(c => {
                 if (!c.id) c.id = 'contact-' + Math.random() + Date.now();
@@ -885,6 +934,7 @@
                 if (c.address === undefined) c.address = '';
                 if (c.remark === undefined) c.remark = '';
                 c.category = inferContactCategory(c);
+                ensureContactCustomCategory(c.category);
             });
             window.constructionNotices.forEach(cn => {
                 if (!cn.id) cn.id = 'notice-' + Math.random() + Date.now();
@@ -912,7 +962,8 @@
                 notes: window.notes,
                 meetingNotes: window.meetingNotes,
                 constructionNotices: window.constructionNotices,
-                contacts: window.contacts
+                contacts: window.contacts,
+                contactCustomCategories: window.contactCustomCategories || []
             };
             let blob = new Blob([JSON.stringify(dataBundle)], { type: "application/json" });
             let url = URL.createObjectURL(blob);
@@ -1062,6 +1113,7 @@
                             window.meetingNotes = imported.meetingNotes;
                             window.constructionNotices = Array.isArray(imported.constructionNotices) ? imported.constructionNotices : [];
                             if (Array.isArray(imported.contacts)) window.contacts = imported.contacts;
+                            if (Array.isArray(imported.contactCustomCategories)) window.contactCustomCategories = imported.contactCustomCategories;
                             await window.persistAllData();
                             alert("🎉 資料同步成功！");
                             location.reload();
@@ -2165,7 +2217,7 @@
             document.getElementById('contactEmail').value = '';
             document.getElementById('contactAddress').value = '';
             document.getElementById('contactRemark').value = '';
-            document.getElementById('contactCategory').value = (typeof contactCategoryFilter !== 'undefined' && CONTACT_CATEGORIES.includes(contactCategoryFilter)) ? contactCategoryFilter : '其他';
+            document.getElementById('contactCategory').value = (typeof contactCategoryFilter !== 'undefined' && getContactCategories().includes(contactCategoryFilter)) ? contactCategoryFilter : '其他';
             document.getElementById('btnSaveContact').innerText = '新增聯絡人';
             document.getElementById('btnSaveContact').style.background = '#0066cc';
             document.getElementById('btnCancelContactEdit').style.display = 'none';
@@ -2200,7 +2252,7 @@
 
         let contactCategoryFilter = '全部';
         function setContactCategoryFilter(cat) {
-            contactCategoryFilter = (cat === '全部' || CONTACT_CATEGORIES.includes(cat)) ? cat : '全部';
+            contactCategoryFilter = (cat === '全部' || getContactCategories().includes(cat)) ? cat : '全部';
             document.querySelectorAll('#contactFilterBar .contact-filter-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.cat === contactCategoryFilter);
             });
@@ -2208,9 +2260,95 @@
         }
         window.setContactCategoryFilter = setContactCategoryFilter;
 
+        function contactCategoryLabel(cat) {
+            return { '全部': '全部', '臺大院方': '🏥 臺大院方', '公司同事': '🏢 公司同事', '工班人員': '🛠️ 工班人員', '其他': '📁 其他' }[cat] || ('🏷️ ' + cat);
+        }
+        function renderContactCategoryUI() {
+            const cats = getContactCategories();
+            const select = document.getElementById('contactCategory');
+            if (select) {
+                const current = select.value || '其他';
+                const existing = Array.from(select.options).map(o => o.value);
+                if (existing.join('\u0001') !== cats.join('\u0001')) {
+                    select.innerHTML = cats.map(cat => `<option value="${escapeHTML(cat)}">${escapeHTML(contactCategoryLabel(cat))}</option>`).join('');
+                    select.value = cats.includes(current) ? current : '其他';
+                }
+            }
+            const bar = document.getElementById('contactFilterBar');
+            if (bar) {
+                const allCats = ['全部', ...cats];
+                const existing = Array.from(bar.querySelectorAll('.contact-filter-btn')).map(b => b.dataset.cat);
+                if (existing.join('\u0001') !== allCats.join('\u0001')) {
+                    bar.innerHTML = '';
+                    allCats.forEach(cat => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'contact-filter-btn';
+                        btn.dataset.cat = cat;
+                        btn.textContent = contactCategoryLabel(cat);
+                        btn.onclick = () => setContactCategoryFilter(cat);
+                        bar.appendChild(btn);
+                    });
+                }
+            }
+            const chips = document.getElementById('customContactCategoryChips');
+            if (chips) {
+                const custom = sanitizeContactCustomCategories(window.contactCustomCategories);
+                chips.innerHTML = custom.length ? '' : '<span style="font-size:13px;color:#999;">尚無自訂分類，預設分類不可刪除</span>';
+                custom.forEach(cat => {
+                    const chip = document.createElement('span');
+                    chip.className = 'contact-custom-cat-chip';
+                    const label = document.createElement('span');
+                    label.textContent = '🏷️ ' + cat;
+                    const del = document.createElement('button');
+                    del.type = 'button';
+                    del.title = '刪除自訂分類（聯絡人改歸其他）';
+                    del.textContent = '×';
+                    del.onclick = () => deleteCustomContactCategory(cat);
+                    chip.appendChild(label);
+                    chip.appendChild(del);
+                    chips.appendChild(chip);
+                });
+            }
+            if (contactCategoryFilter !== '全部' && !cats.includes(contactCategoryFilter)) contactCategoryFilter = '全部';
+        }
+        window.renderContactCategoryUI = renderContactCategoryUI;
+
+        async function addCustomContactCategory() {
+            const input = document.getElementById('newContactCategoryInput');
+            const name = String(input?.value || '').trim().slice(0, 20);
+            if (!name) { alert('請輸入分類名稱！'); return; }
+            if (name === '全部' || getContactCategories().includes(name)) { alert('這個分類已經存在了。'); return; }
+            ensureContactCustomCategory(name);
+            if (input) input.value = '';
+            await window.persistAllData();
+            renderContactCategoryUI();
+            const select = document.getElementById('contactCategory');
+            if (select) select.value = name;
+            renderContacts();
+            alert(`✅ 已新增自訂分類「${name}」`);
+        }
+        window.addCustomContactCategory = addCustomContactCategory;
+
+        async function deleteCustomContactCategory(cat) {
+            if (CONTACT_CATEGORIES.includes(cat)) { alert('預設分類不可刪除。'); return; }
+            const affected = (window.contacts || []).filter(c => inferContactCategory(c) === cat).length;
+            if (!confirm(`確定刪除自訂分類「${cat}」嗎？${affected ? `\n該分類 ${affected} 位聯絡人會改歸「其他」，不會刪除聯絡人。` : ''}`)) return;
+            (window.contacts || []).forEach(c => { if (inferContactCategory(c) === cat) c.category = '其他'; });
+            window.contactCustomCategories = sanitizeContactCustomCategories(window.contactCustomCategories).filter(c => c !== cat);
+            if (contactCategoryFilter === cat) contactCategoryFilter = '全部';
+            const select = document.getElementById('contactCategory');
+            if (select && select.value === cat) select.value = '其他';
+            await window.persistAllData();
+            renderContactCategoryUI();
+            renderContacts();
+        }
+        window.deleteCustomContactCategory = deleteCustomContactCategory;
+
         function renderContacts() {
             const container = document.getElementById('contactListContainer');
             if (!container) return;
+            if (window.renderContactCategoryUI) window.renderContactCategoryUI();
             const query = (document.getElementById('contactSearchInput')?.value || '').trim().toLowerCase();
             (window.contacts || []).forEach(c => { c.category = inferContactCategory(c); });
             const sorted = [...(window.contacts || [])].sort((a, b) =>
@@ -2219,7 +2357,7 @@
             document.querySelectorAll('#contactFilterBar .contact-filter-btn').forEach(btn => {
                 const cat = btn.dataset.cat;
                 const n = cat === '全部' ? sorted.length : sorted.filter(c => c.category === cat).length;
-                const label = { '全部': '全部', '臺大院方': '🏥 臺大院方', '公司同事': '🏢 公司同事', '工班人員': '🛠️ 工班人員', '其他': '📁 其他' }[cat] || cat;
+                const label = contactCategoryLabel(cat);
                 btn.textContent = `${label} (${n})`;
                 btn.classList.toggle('active', cat === contactCategoryFilter);
             });
@@ -2257,7 +2395,7 @@
                     ? `<div class="contact-remark"><strong>備註：</strong>${escapeHTML(contact.remark.trim())}</div>` : '';
                 div.innerHTML = `
                     <div class="contact-card-header">
-                        <div class="contact-name">👤 ${escapeHTML(contact.name || '未填姓名')}<span class="contact-cat-badge contact-cat-${escapeHTML(contact.category)}">${escapeHTML(contact.category)}</span></div>
+                        <div class="contact-name">👤 ${escapeHTML(contact.name || '未填姓名')}<span class="contact-cat-badge ${CONTACT_CATEGORIES.includes(contact.category) ? 'contact-cat-' + escapeHTML(contact.category) : 'contact-cat-custom'}">${escapeHTML(contact.category)}</span></div>
                         <div class="note-header-right">
                             <button type="button" class="card-share-btn" title="複製聯絡人資料" onclick="event.stopPropagation(); copyContact('${contact.id}')">📋</button>
                             <button type="button" class="card-share-btn" title="分享至 LINE" onclick="event.stopPropagation(); shareContactToLine('${contact.id}')">LINE</button>
@@ -2338,7 +2476,7 @@
                 '通訊地址': 'address', '地址': 'address', 'address': 'address',
                 '分類': 'category', '類別': 'category', 'category': 'category'
             };
-            const result = { toAdd: [], duplicates: [], errors: [], total: 0 };
+            const result = { toAdd: [], duplicates: [], errors: [], total: 0, newCategories: [] };
             if (!rows || rows.length === 0) { result.errors.push('檔案是空的'); return result; }
             const header = rows[0].map(h => headerMap[String(h || '').trim().toLowerCase()] || null);
             const hasHeader = header.includes('name');
@@ -2362,6 +2500,9 @@
                 const key = contactDupKey(contact.name, contact.phone);
                 if (seen.has(key)) { result.duplicates.push(`第 ${lineNo} 行：${contact.name} ${contact.phone}`.trim()); continue; }
                 seen.add(key);
+                if (!CONTACT_CATEGORIES.includes(contact.category) && !getContactCategories().includes(contact.category) && !result.newCategories.includes(contact.category)) {
+                    result.newCategories.push(contact.category);
+                }
                 result.toAdd.push(contact);
             }
             return result;
@@ -2376,9 +2517,11 @@
                 const plan = planContactImport(parseCSV(text), window.contacts);
                 if (plan.total === 0 && plan.errors.length === 0) { alert('CSV 裡沒有資料列'); return; }
                 let msg = `匯入預覽：共 ${plan.total} 筆\n✅ 新增 ${plan.toAdd.length} 筆\n⏭️ 重複跳過 ${plan.duplicates.length} 筆（同姓名+電話）\n⚠️ 錯誤 ${plan.errors.length} 筆`;
+                if (plan.newCategories && plan.newCategories.length) msg += `\n🏷️ 將新增自訂分類：${plan.newCategories.join('、')}`;
                 if (plan.errors.length) msg += '\n\n錯誤明細：\n' + plan.errors.slice(0, 10).join('\n') + (plan.errors.length > 10 ? `\n…等 ${plan.errors.length} 筆` : '');
                 if (plan.toAdd.length === 0) { alert(msg + '\n\n沒有可新增的聯絡人。'); return; }
                 if (!confirm(msg + '\n\n確定匯入新增的聯絡人嗎？')) return;
+                (plan.newCategories || []).forEach(cat => ensureContactCustomCategory(cat));
                 plan.toAdd.forEach(c => window.contacts.unshift({
                     id: 'contact-' + Date.now() + Math.random(), ...c
                 }));
