@@ -395,7 +395,8 @@
 
             <!-- 頁籤 4：通訊錄區域 (姓名 + 電話/分機 + 通訊地址 + 備註) -->
             <div id="tabContacts" class="tab-content">
-                <div class="contact-form-card">
+                <button type="button" class="primary-btn" id="btnToggleContactForm" onclick="toggleContactForm()" style="margin-bottom: 12px; flex-shrink: 0;">＋ 新增聯絡人</button>
+                <div class="contact-form-card" id="contactFormCard" style="display: none;">
                     <input type="hidden" id="editingContactId" value="">
                     <div>
                         <label class="field-label" for="contactName">👤 姓名</label>
@@ -426,8 +427,8 @@
                         <label class="field-label" for="contactRemark">📝 備註</label>
                         <textarea id="contactRemark" rows="2" placeholder="輸入單位、職稱或其他備註（可不填）"></textarea>
                     </div>
-                    <button type="button" class="primary-btn" id="btnSaveContact" onclick="addOrUpdateContact()">新增聯絡人</button>
-                    <button type="button" class="secondary-btn" id="btnCancelContactEdit" onclick="clearContactForm()" style="display: none;">取消編輯</button>
+                    <button type="button" class="primary-btn" id="btnSaveContact" onclick="addOrUpdateContact()">💾 儲存聯絡人</button>
+                    <button type="button" class="secondary-btn" id="btnCancelContactEdit" onclick="clearContactForm()">取消／收起</button>
                 </div>
 
                 <div style="display: flex; gap: 8px; margin-bottom: 12px; flex-shrink: 0;">
@@ -2166,6 +2167,34 @@
             return 'tel:' + main + (extMatch ? ';ext=' + extMatch[1] : '');
         }
 
+        function setContactFormOpen(open) {
+            const card = document.getElementById('contactFormCard');
+            const toggle = document.getElementById('btnToggleContactForm');
+            if (card) card.style.display = open ? 'flex' : 'none';
+            if (toggle) toggle.textContent = open ? '✕ 收起' : '＋ 新增聯絡人';
+        }
+        window.setContactFormOpen = setContactFormOpen;
+
+        function toggleContactForm() {
+            const card = document.getElementById('contactFormCard');
+            const isOpen = card && card.style.display !== 'none';
+            if (isOpen) { clearContactForm(); return; }
+            // 開啟新增：先清空舊資料再展開
+            document.getElementById('editingContactId').value = '';
+            document.getElementById('contactName').value = '';
+            document.getElementById('contactPhone').value = '';
+            document.getElementById('contactEmail').value = '';
+            document.getElementById('contactAddress').value = '';
+            document.getElementById('contactRemark').value = '';
+            document.getElementById('contactCategory').value = (typeof contactCategoryFilter !== 'undefined' && getContactCategories().includes(contactCategoryFilter)) ? contactCategoryFilter : '其他';
+            document.getElementById('btnSaveContact').textContent = '💾 儲存聯絡人';
+            document.getElementById('btnSaveContact').style.background = '#0066cc';
+            setContactFormOpen(true);
+            const nameInput = document.getElementById('contactName');
+            if (nameInput) nameInput.focus();
+        }
+        window.toggleContactForm = toggleContactForm;
+
         async function addOrUpdateContact() {
             const btn = document.getElementById('btnSaveContact');
             if (btn.disabled) return;
@@ -2204,9 +2233,10 @@
             document.getElementById('contactAddress').value = contact.address || '';
             document.getElementById('contactRemark').value = contact.remark || '';
             document.getElementById('contactCategory').value = inferContactCategory(contact);
-            document.getElementById('btnSaveContact').innerText = '💾 儲存聯絡人修改';
+            document.getElementById('btnSaveContact').textContent = '💾 儲存聯絡人修改';
             document.getElementById('btnSaveContact').style.background = '#0e7490';
             document.getElementById('btnCancelContactEdit').style.display = 'block';
+            setContactFormOpen(true);
             document.getElementById('tabContacts').scrollTop = 0;
         }
 
@@ -2218,9 +2248,10 @@
             document.getElementById('contactAddress').value = '';
             document.getElementById('contactRemark').value = '';
             document.getElementById('contactCategory').value = (typeof contactCategoryFilter !== 'undefined' && getContactCategories().includes(contactCategoryFilter)) ? contactCategoryFilter : '其他';
-            document.getElementById('btnSaveContact').innerText = '新增聯絡人';
+            document.getElementById('btnSaveContact').textContent = '💾 儲存聯絡人';
             document.getElementById('btnSaveContact').style.background = '#0066cc';
-            document.getElementById('btnCancelContactEdit').style.display = 'none';
+            document.getElementById('btnCancelContactEdit').style.display = 'block';
+            setContactFormOpen(false);
         }
 
         async function deleteContactById(contactId) {
