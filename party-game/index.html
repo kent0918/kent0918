@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>派對小遊戲 🎉 蔡肯特製作</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#1a1033,#3b1054 55%,#7b1e5a);color:#fff;min-height:100vh;padding:16px 14px 70px}
@@ -60,6 +61,14 @@ label{font-weight:700}
 .holding{transform:scale(1.06)!important;filter:brightness(1.25);box-shadow:0 0 0 4px rgba(255,179,0,.85),0 14px 34px rgba(0,0,0,.55)!important}
 #wheelWrap.holding{transform:scale(1.04)}
 .diceRow.holding .cubeWrap{filter:drop-shadow(0 22px 16px rgba(255,179,0,.45))}
+.roomCard{max-width:560px;margin:0 auto 16px;background:rgba(255,255,255,.12);border:2px solid rgba(255,179,0,.55);border-radius:20px;padding:16px}
+.roomTitle{font-size:20px;font-weight:800;text-align:center}
+.roomStatus{text-align:center;margin-top:10px;font-weight:700;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.chip{background:#ffb300;color:#3b1054;font-weight:800;padding:7px 13px;border-radius:20px}
+.chip.me{background:#00e676}
+#roomQr{display:none;background:#fff;padding:10px;border-radius:12px;margin:12px auto 0;width:fit-content}
+#syncToast{display:none;max-width:560px;margin:0 auto 12px;background:#00e676;color:#123;padding:13px;border-radius:14px;text-align:center;font-weight:800;font-size:18px}
 .small{padding:14px;border:0;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;font-size:17px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
 
 </style>
@@ -67,6 +76,19 @@ label{font-weight:700}
 <body>
 <h1>🎉 派對小遊戲</h1>
 <div class="sub">每個人用自己的手機打開就能玩！</div>
+<div id="syncToast"></div>
+<div class="roomCard">
+<div class="roomTitle">👥 連線房間（大家同步玩）</div>
+<div class="hint">不進房也能單機玩。開房後朋友掃 QR Code 進同一房，誰轉盤/搖骰子/抽題，全員手機同時看到！</div>
+<label>我的名字</label><input id="myName" type="text" placeholder="例如：肯特" maxlength="12">
+<div class="row"><button class="big" id="createRoomBtn">🏠 開房間</button><button class="big" id="leaveRoomBtn" style="display:none;background:linear-gradient(90deg,#607d8b,#455a64)">🚪 離開房間</button></div>
+<label style="display:block;margin-top:12px">或輸入房號加入</label>
+<div class="row"><input id="roomCodeInput" type="text" placeholder="例如：K7M2PX" maxlength="8" style="text-transform:uppercase"><button class="small" id="joinRoomBtn" style="margin-top:8px">加入房間</button></div>
+<div class="roomStatus" id="roomStatus">目前：單機模式</div>
+<div class="chips" id="playerChips"></div>
+<div id="roomQr"></div>
+<button class="small" id="copyRoomBtn" style="display:none">📋 複製房間連結（貼 LINE 群組）</button>
+</div>
 <div class="tabs">
 <button class="tab active" data-p="wheelP">🎡 轉盤</button>
 <button class="tab" data-p="truthP">💬 真心話</button>
@@ -263,21 +285,23 @@ function drawWheel(){
 }
 $("players").oninput=drawWheel;drawWheel();
 let wheelBusy=false,wheelHold=null;
-function finishWheel(p,idx){$("wheelResult").innerHTML=`🎉 ${p[idx]}<br>${pickFrom("tasks")}`;wheelBusy=false;$("spinBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(200)}
+function finishWheel(p,idx,task,actor){$("wheelResult").innerHTML=`🎉 ${escHtml(p[idx])}<br>${escHtml(task||pickFrom("tasks"))}`+(actor?`<br><span style="font-size:17px">👤 ${escHtml(actor)} 轉的</span>`:"");wheelBusy=false;$("spinBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(200)}
 function spinWheel(){
  if(wheelBusy)return;const p=players();if(p.length<2){$("wheelResult").textContent="至少輸入 2 位玩家喔！";return}
- wheelBusy=true;drawWheel();const idx=randInt(p.length);const seg=360/p.length;
+ wheelBusy=true;drawWheel();const idx=randInt(p.length);const seg=360/p.length;const task=pickFrom("tasks");
  const target=360*6+(360-(idx*seg+seg/2))-90;rotation+=target-(rotation%360);
  $("wheel").style.transition="transform 4s cubic-bezier(.12,.8,.08,1)";
  $("wheel").style.transform=`rotate(${rotation}deg)`;$("spinBtn").disabled=true;
  $("wheelResult").textContent="轉轉轉…";
- setTimeout(()=>finishWheel(p,idx),4100);
+ syncSend({game:"wheel",players:p,idx,task,turns:6,dur:4000});
+ setTimeout(()=>finishWheel(p,idx,task),4100);
 }
 function startWheelHold(){
  if(wheelBusy||wheelHold)return;const p=players();
  if(p.length<2){$("wheelResult").textContent="至少輸入 2 位玩家喔！";return}
  drawWheel();$("wheel").style.transition="none";
  wheelHold={start:performance.now(),last:performance.now(),speed:120,raf:0};
+ syncSend({game:"wheelHold"});
  $("wheelResult").textContent="🔥 按住轉轉轉…放開就減速停下！";
  if(navigator.vibrate)navigator.vibrate(40);
  const step=now=>{if(!wheelHold)return;const dt=Math.min(50,now-wheelHold.last);wheelHold.last=now;
@@ -291,7 +315,7 @@ function releaseWheelHold(){
  if(!wheelHold)return;const held=performance.now()-wheelHold.start;const speed=wheelHold.speed;
  cancelAnimationFrame(wheelHold.raf);wheelHold=null;
  const p=players();wheelBusy=true;$("spinBtn").disabled=true;
- const idx=randInt(p.length);const seg=360/p.length;
+ const idx=randInt(p.length);const seg=360/p.length;const task=pickFrom("tasks");
  // 依放開時速度決定多轉幾圈再減速停在結果
  const extraTurns=Math.max(2,Math.min(6,Math.round(speed/220)));
  const desiredMod=((360-(idx*seg+seg/2))-90)%360;
@@ -302,7 +326,8 @@ function releaseWheelHold(){
  $("wheel").style.transition=`transform ${dur}ms cubic-bezier(.12,.75,.08,1)`;
  $("wheel").style.transform=`rotate(${rotation}deg)`;
  $("wheelResult").textContent="放開了，減速中…誰會中獎？";
- setTimeout(()=>finishWheel(p,idx),dur+80);
+ syncSend({game:"wheel",players:p,idx,task,turns:extraTurns,dur});
+ setTimeout(()=>finishWheel(p,idx,task),dur+80);
 }
 // 通用長按綁定：短按=原本功能，壓住>=220ms=持續模式，放開停止
 function bindHold(els,{onTap,onHoldStart,onHoldRelease,isBusy}){
@@ -356,12 +381,15 @@ function rollVals(n){
  lastDiceVals=[...vals];return vals;
 }
 let diceBusy=false,diceHold=null;
-function rollDice(){
+function rollDice(presetVals,actor){
  if(diceBusy)return;diceBusy=true;
- const n=+$("diceCount").value;if($("diceRow").children.length!==n)showDice(Array(n).fill(1));
+ const n=presetVals?presetVals.length:+$("diceCount").value;
+ if(presetVals)$("diceCount").value=String(n);
+ if($("diceRow").children.length!==n)showDice(Array(n).fill(1));
  if(diceAnim)cancelAnimationFrame(diceAnim);
  $("diceBtn").disabled=true;$("diceResult").textContent="搖搖搖… 🎲";
- const vals=rollVals(n);
+ const vals=presetVals||rollVals(n);
+ if(!presetVals)syncSend({game:"dice",vals});
  const cubes=[...$("diceRow").querySelectorAll('.cube')];
  const wraps=[...$("diceRow").querySelectorAll('.cubeWrap')];
  const start=performance.now();
@@ -395,7 +423,7 @@ function rollDice(){
    });
    if(!done){diceAnim=requestAnimationFrame(frame)}
    else{const total=vals.reduce((a,b)=>a+b,0);
-     $("diceResult").innerHTML=`🎲 ${vals.join(' + ')}<br>總點數 ${total} 點！`;
+     $("diceResult").innerHTML=`🎲 ${vals.join(' + ')}<br>總點數 ${total} 點！`+(actor?`<br><span style="font-size:17px">👤 ${escHtml(actor)} 搖的</span>`:"");
      $("diceBtn").disabled=false;diceBusy=false;diceAnim=null;if(navigator.vibrate)navigator.vibrate(150)}
  }
  diceAnim=requestAnimationFrame(frame);
@@ -407,6 +435,7 @@ function startDiceHold(){
  const n=+$("diceCount").value;if($("diceRow").children.length!==n)showDice(Array(n).fill(1));
  const cubes=[...$("diceRow").querySelectorAll('.cube')];
  const wraps=[...$("diceRow").querySelectorAll('.cubeWrap')];
+ syncSend({game:"diceHold",count:+$("diceCount").value});
  diceHold={start:performance.now(),last:performance.now(),raf:0,speed:1,
    states:cubes.map((cube,i)=>{const cur=diceTurns[i]||{x:0,y:0};
      return{cube,wrap:wraps[i],x:cur.x,y:cur.y,
@@ -457,13 +486,19 @@ $("kingNumBtn").onclick=()=>{const n=Math.max(3,+$("kingCount").value||6);
  $("kingResult").innerHTML=Math.random()<1/n?"👑 你是國王！快下指令！":`🎟️ 你的號碼是 ${1+Math.floor(Math.random()*n)} 號，記好別說出來！`};
 // 數字炸彈
 let bomb=1+Math.floor(Math.random()*100),bLo=1,bHi=100;
-function bombReset(){bomb=1+Math.floor(Math.random()*100);bLo=1;bHi=100;$("bombResult").textContent="範圍 1 – 100，開始猜！"}
-$("bombReset").onclick=bombReset;
-$("bombBtn").onclick=()=>{const g=+$("bombGuess").value;
- if(!g||g<bLo||g>bHi){$("bombResult").textContent=`請猜 ${bLo} – ${bHi} 之間的數字！`;return}
- if(g===bomb){$("bombResult").innerHTML=`💥 BOOM！炸彈就是 ${bomb}，猜中的人喝！`;if(navigator.vibrate)navigator.vibrate([200,100,200]);setTimeout(bombReset,2500);return}
+function bombReset(remoteBomb,actor){bomb=remoteBomb||1+Math.floor(Math.random()*100);bLo=1;bHi=100;
+ $("bombResult").textContent=(actor?`👤 ${actor} 重新藏了炸彈！`:"")+"範圍 1 – 100，開始猜！";
+ if(!remoteBomb)syncSend({game:"bombReset",bomb})}
+$("bombReset").onclick=()=>bombReset();
+function bombGuessApply(g,actor){
+ if(!g||g<bLo||g>bHi){if(!actor)$("bombResult").textContent=`請猜 ${bLo} – ${bHi} 之間的數字！`;return}
+ if(g===bomb){$("bombResult").innerHTML=`💥 BOOM！炸彈就是 ${bomb}，${actor?escHtml(actor)+" 猜中，":"猜中的人"}喝！`;if(navigator.vibrate)navigator.vibrate([200,100,200]);
+  if(!actor)setTimeout(()=>bombReset(),2500);return}
  if(g<bomb)bLo=g+1;else bHi=g-1;
- $("bombResult").innerHTML=`${g<bomb?'⬆️ 太小了':'⬇️ 太大了'}<br>範圍縮小：${bLo} – ${bHi}，換下一位！`;$("bombGuess").value=""};
+ $("bombResult").innerHTML=`${actor?`👤 ${escHtml(actor)} 猜 ${g}：`:""}${g<bomb?'⬆️ 太小了':'⬇️ 太大了'}<br>範圍縮小：${bLo} – ${bHi}，換下一位！`}
+$("bombBtn").onclick=()=>{const g=+$("bombGuess").value;
+ if(g>=bLo&&g<=bHi)syncSend({game:"bombGuess",g});
+ bombGuessApply(g);$("bombGuess").value=""};
 // 誰最有可能 / 我有你沒有
 $("mostBtn").onclick=()=>{$("mostResult").innerHTML=`🤔 ${pickFrom("mostQs")}<br><span style="font-size:18px">3、2、1 一起指！被指最多的人喝</span>`};
 $("neverBtn").onclick=()=>{$("mostResult").innerHTML=`🙋 ${pickFrom("neverQs")}<br><span style="font-size:18px">有做過的人喝！</span>`};
@@ -588,10 +623,193 @@ $("customResetBtn").onclick=()=>{const k=$("customCat").value;L[k]=[...DEFAULTS[
  $("customResult").textContent=`↩️ 已還原「${catNames[k]}」預設 ${DEFAULTS[k].length} 筆`};
 try{new QRCode($("qrcode"),{text:location.href,width:170,height:170})}catch(e){}
 $("shareBtn").onclick=async()=>{
- const data={title:"派對小遊戲",text:"一起來玩派對小遊戲！",url:location.href};
+ const url=(typeof syncRoom!=="undefined"&&syncRoom)?roomLink():location.href;
+ const data={title:"派對小遊戲",text:syncRoom?`一起來玩派對小遊戲！房號 ${syncRoom}`:"一起來玩派對小遊戲！",url};
  if(navigator.share){try{await navigator.share(data)}catch(e){}}
- else{try{await navigator.clipboard.writeText(location.href);$("shareBtn").textContent="✅ 連結已複製，貼到 LINE 群組吧！"}catch(e){prompt("複製這個連結分享給朋友：",location.href)}}
+ else{try{await navigator.clipboard.writeText(url);$("shareBtn").textContent="✅ 連結已複製，貼到 LINE 群組吧！"}catch(e){prompt("複製這個連結分享給朋友：",url)}}
 };
+
+// ===== 👥 即時連線同步（MQTT 公共 broker，免註冊）=====
+const SYNC_BROKER="wss://broker.emqx.io:8084/mqtt";
+let syncClient=null,syncRoom="",syncId="p"+Math.random().toString(36).slice(2,10);
+let syncMembers=new Map(),syncSeen=new Set(),syncHeartbeat=null,syncPrune=null,applyingRemote=false;
+let myNameVal=localStorage.getItem("partyName")||"";
+if(myNameVal)$("myName").value=myNameVal;
+function roomLink(){return location.origin+location.pathname+(syncRoom?"?room="+syncRoom:"")}
+function makeQr(el,text){el.innerHTML="";try{new QRCode(el,{text,width:170,height:170})}catch(e){}}
+function syncToast(msg){const t=$("syncToast");t.textContent=msg;t.style.display="block";
+ clearTimeout(syncToast._t);syncToast._t=setTimeout(()=>t.style.display="none",4500)}
+function syncSend(obj){
+ if(!syncClient||!syncRoom||applyingRemote)return;
+ const msg={...obj,kind:"event",id:syncId,name:$("myName").value.trim()||"玩家",
+   eid:syncId+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),ts:Date.now()};
+ syncSeen.add(msg.eid);
+ try{syncClient.publish("kentparty/v1/"+syncRoom,JSON.stringify(msg),{qos:0})}catch(e){}
+}
+function syncPresence(kind){
+ if(!syncClient||!syncRoom)return;
+ const msg={kind:kind||"presence",id:syncId,name:$("myName").value.trim()||"玩家",ts:Date.now()};
+ try{syncClient.publish("kentparty/v1/"+syncRoom,JSON.stringify(msg),{qos:0})}catch(e){}
+}
+function renderMembers(){
+ const now=Date.now();
+ for(const[k,v]of syncMembers)if(now-v.ts>11000)syncMembers.delete(k);
+ const list=[...syncMembers.entries()].sort((a,b)=>a[1].joined-b[1].joined);
+ $("playerChips").innerHTML=list.map(([id,v])=>
+  `<span class="chip ${id===syncId?"me":""}">${id===syncId?"🟢":"👤"} ${escHtml(v.name)}</span>`).join("");
+ if(syncRoom){
+   $("roomStatus").innerHTML=`🏠 房號 <b style="font-size:24px;letter-spacing:2px">${syncRoom}</b>・目前 ${list.length} 人在房間<br><span style="font-size:14px;opacity:.9">朋友掃下面 QR Code 或輸入房號就能加入同步玩</span>`;
+   if(list.length>=2){$("players").value=list.map(([,v])=>v.name).join("\n");drawWheel()}
+ }
+}
+function switchPanel(id){
+ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.p===id));
+ document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===id));
+}
+function remoteWheel(m){
+ switchPanel("wheelP");
+ if(wheelHold){cancelAnimationFrame(wheelHold.raf);wheelHold=null}
+ if(Array.isArray(m.players)&&m.players.length>=2){$("players").value=m.players.join("\n")}
+ const p=players();if(p.length<2)return;
+ const idx=Math.min(m.idx||0,p.length-1),seg=360/p.length,turns=m.turns||6,dur=m.dur||4000;
+ wheelBusy=true;drawWheel();
+ const desiredMod=((360-(idx*seg+seg/2))-90)%360;
+ const curMod=((rotation%360)+360)%360;
+ rotation+=((desiredMod-curMod+360)%360)+turns*360;
+ $("wheel").style.transition=`transform ${dur}ms cubic-bezier(.12,.75,.08,1)`;
+ $("wheel").style.transform=`rotate(${rotation}deg)`;
+ $("wheelResult").textContent=`👤 ${m.name} 轉轉盤中…`;
+ syncToast(`🎡 ${m.name} 轉了轉盤！`);
+ setTimeout(()=>finishWheel(p,idx,m.task,m.name),dur+80);
+}
+function applyRemote(m){
+ if(m.id===syncId)return;
+ if(m.kind==="presence"||m.kind==="hello"){
+   const old=syncMembers.get(m.id);
+   syncMembers.set(m.id,{name:m.name||"玩家",ts:Date.now(),joined:old?old.joined:Date.now()});
+   if(m.kind==="hello"){syncPresence("presence");syncToast(`👋 ${m.name} 加入房間了！`);
+     syncSend({game:"bombState",bomb,bLo,bHi})}
+   renderMembers();return;
+ }
+ if(m.kind==="leave"){syncMembers.delete(m.id);renderMembers();syncToast(`👋 ${m.name} 離開房間`);return}
+ if(m.kind!=="event"||!m.eid||syncSeen.has(m.eid))return;
+ syncSeen.add(m.eid);if(syncSeen.size>300)syncSeen=new Set([...syncSeen].slice(-150));
+ // 收到事件也更新對方在線狀態
+ const old=syncMembers.get(m.id);
+ syncMembers.set(m.id,{name:m.name||"玩家",ts:Date.now(),joined:old?old.joined:Date.now()});renderMembers();
+ applyingRemote=true;
+ try{
+  if(m.game==="wheel")remoteWheel(m);
+  else if(m.game==="wheelHold"){switchPanel("wheelP");if(!wheelBusy&&!wheelHold)startWheelHold();
+    $("wheelResult").textContent=`🔥 ${m.name} 按住轉盤中…放開就停！`}
+  else if(m.game==="dice"){
+    switchPanel("diceP");
+    if(diceHold){cancelAnimationFrame(diceHold.raf);diceHold=null}
+    syncToast(`🎲 ${m.name} 搖了骰子！`);
+    rollDice(Array.isArray(m.vals)?m.vals.map(v=>Math.min(6,Math.max(1,+v||1))):[1],m.name);
+  }
+  else if(m.game==="diceHold"){switchPanel("diceP");
+    if(m.count)$("diceCount").value=String(Math.min(6,Math.max(1,m.count)));
+    if(!diceBusy&&!diceHold)startDiceHold();
+    $("diceResult").textContent=`🔥 ${m.name} 按住搖骰子中…放開就停！`}
+  else if(m.game==="bombReset"){switchPanel("bombP");bombReset(+m.bomb||undefined,m.name);syncToast(`💣 ${m.name} 重新藏了炸彈`)}
+  else if(m.game==="bombGuess"){switchPanel("bombP");bombGuessApply(+m.g,m.name)}
+  else if(m.game==="bombState"){bomb=+m.bomb||bomb;bLo=+m.bLo||1;bHi=+m.bHi||100;
+    $("bombResult").textContent=`範圍 ${bLo} – ${bHi}，開始猜！`}
+  else if(m.game==="result"&&m.panel&&$(m.panel)){
+    switchPanel(m.panel);
+    if(m.panel==="cardP"&&m.cardHtml)$("cardRow").innerHTML=m.cardHtml;
+    const el=$(m.panel).querySelector(".result");
+    if(el)el.innerHTML=String(m.html||"").slice(0,2000);
+    syncToast(`🎉 ${m.name} 玩了${m.label||"一個遊戲"}，結果同步了！`);
+    if(navigator.vibrate)navigator.vibrate(120);
+  }
+ }finally{applyingRemote=false}
+}
+function joinRoom(code){
+ const name=$("myName").value.trim();
+ if(!name){$("roomStatus").textContent="✏️ 先輸入你的名字，再開房/加入喔！";$("myName").focus();return}
+ localStorage.setItem("partyName",name);
+ code=String(code||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+ if(code.length<4){$("roomStatus").textContent="房號至少 4 碼喔！";return}
+ if(typeof mqtt==="undefined"){$("roomStatus").textContent="⚠️ 連線元件載入失敗，請重新整理再試（單機仍可玩）";return}
+ leaveRoom(true);
+ syncRoom=code;syncMembers=new Map();
+ syncMembers.set(syncId,{name,ts:Date.now(),joined:Date.now()});
+ $("roomStatus").textContent="🔄 連線中…房號 "+code;
+ $("leaveRoomBtn").style.display="";$("copyRoomBtn").style.display="";
+ $("roomQr").style.display="block";makeQr($("roomQr"),roomLink());makeQr($("qrcode"),roomLink());
+ history.replaceState(null,"",roomLink());
+ syncClient=mqtt.connect(SYNC_BROKER,{connectTimeout:8000,reconnectPeriod:2000,keepalive:30,
+   clientId:"kentparty-"+syncId+"-"+Math.random().toString(36).slice(2,7)});
+ syncClient.on("connect",()=>{
+   syncClient.subscribe("kentparty/v1/"+syncRoom,err=>{
+     if(err){$("roomStatus").textContent="⚠️ 加入房間失敗，請再試一次";return}
+     syncPresence("hello");renderMembers();
+     syncToast(`🏠 已進入房間 ${syncRoom}，分享 QR 給朋友一起玩！`);
+   });
+ });
+ syncClient.on("message",(topic,payload)=>{
+   try{applyRemote(JSON.parse(payload.toString()))}catch(e){}
+ });
+ syncClient.on("reconnect",()=>{if(syncRoom)$("roomStatus").textContent="🔄 連線中斷，重新連線中…房號 "+syncRoom});
+ syncClient.on("error",()=>{if(syncRoom)$("roomStatus").textContent="⚠️ 連線有問題，自動重連中…（單機遊戲仍可玩）"});
+ clearInterval(syncHeartbeat);clearInterval(syncPrune);
+ syncHeartbeat=setInterval(()=>{syncPresence("presence");
+   const me=syncMembers.get(syncId);if(me){me.ts=Date.now();me.name=$("myName").value.trim()||me.name}},4000);
+ syncPrune=setInterval(renderMembers,5000);
+ renderMembers();
+}
+function leaveRoom(silent){
+ if(syncClient){try{syncPresence("leave");syncClient.end(true)}catch(e){}syncClient=null}
+ clearInterval(syncHeartbeat);clearInterval(syncPrune);
+ syncRoom="";syncMembers=new Map();
+ $("playerChips").innerHTML="";$("roomQr").style.display="none";
+ $("leaveRoomBtn").style.display="none";$("copyRoomBtn").style.display="none";
+ if(!silent){$("roomStatus").textContent="目前：單機模式";history.replaceState(null,"",location.pathname);makeQr($("qrcode"),location.href)}
+}
+$("createRoomBtn").onclick=()=>{
+ const chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let code="";
+ for(let i=0;i<6;i++)code+=chars[randInt(chars.length)];
+ $("roomCodeInput").value=code;joinRoom(code);
+};
+$("joinRoomBtn").onclick=()=>joinRoom($("roomCodeInput").value);
+$("leaveRoomBtn").onclick=()=>leaveRoom(false);
+$("copyRoomBtn").onclick=async()=>{
+ try{await navigator.clipboard.writeText(roomLink());$("copyRoomBtn").textContent="✅ 房間連結已複製，貼到 LINE 群組吧！"}
+ catch(e){prompt("複製房間連結分享給朋友：",roomLink())}
+};
+$("myName").addEventListener("change",e=>{localStorage.setItem("partyName",e.target.value.trim());syncPresence("presence");renderMembers()});
+window.addEventListener("beforeunload",()=>syncPresence("leave"));
+// 通用結果同步：真心話/抽籤/猜拳/國王指令/撲克牌/誰最有可能（不含個人號碼、比手畫腳題目）
+const SYNC_PANELS={truthP:"真心話大冒險",lotP:"抽籤",rpsP:"猜拳",kingP:"國王遊戲",cardP:"撲克牌",mostP:"誰最有可能"};
+let suppressResultSyncUntil=0;
+$("kingNumBtn").addEventListener("click",()=>{suppressResultSyncUntil=Date.now()+3000},true);
+Object.keys(SYNC_PANELS).forEach(pid=>{
+ const el=$(pid).querySelector(".result");if(!el)return;
+ let timer=null,lastSent="";
+ new MutationObserver(()=>{
+   if(!syncRoom||applyingRemote||Date.now()<suppressResultSyncUntil)return;
+   clearTimeout(timer);
+   timer=setTimeout(()=>{
+     if(!syncRoom||applyingRemote||Date.now()<suppressResultSyncUntil)return;
+     const html=el.innerHTML;
+     if(html===lastSent||/…|猜拳|選真心話/.test(el.textContent)&&html.length<40)return;
+     lastSent=html;
+     syncSend({game:"result",panel:pid,label:SYNC_PANELS[pid],html,
+       cardHtml:pid==="cardP"?$("cardRow").innerHTML:undefined});
+   },750);
+ }).observe(el,{childList:true,subtree:true,characterData:true});
+});
+// 網址帶房號：自動填入，有名字就直接加入
+(function(){
+ const code=new URLSearchParams(location.search).get("room");
+ if(code){$("roomCodeInput").value=code.toUpperCase();
+   if($("myName").value.trim())joinRoom(code);
+   else $("roomStatus").innerHTML=`🏠 朋友邀請你進房間 <b>${escHtml(code.toUpperCase())}</b><br>輸入你的名字後按「加入房間」就能同步玩！`;
+ }
+})();
+
 </script>
 </body>
 </html>
