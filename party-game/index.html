@@ -56,6 +56,10 @@ label{font-weight:700}
 .timeBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .timeBtn{padding:12px 2px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 .timeBtn.active{background:#ffb300;color:#3b1054}
+.holdable{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+.holding{transform:scale(1.06)!important;filter:brightness(1.25);box-shadow:0 0 0 4px rgba(255,179,0,.85),0 14px 34px rgba(0,0,0,.55)!important}
+#wheelWrap.holding{transform:scale(1.04)}
+.diceRow.holding .cubeWrap{filter:drop-shadow(0 22px 16px rgba(255,179,0,.45))}
 .small{padding:14px;border:0;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;font-size:17px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
 
 </style>
@@ -84,8 +88,8 @@ label{font-weight:700}
 飛飛
 阿倫
 大堯</textarea>
-<div id="wheelWrap"><div id="pointer">▼</div><canvas id="wheel" width="290" height="290"></canvas></div>
-<button class="big" id="spinBtn">🎡 轉起來！</button>
+<div id="wheelWrap" class="holdable" title="長按轉盤，放開停止"><div id="pointer">▼</div><canvas id="wheel" width="290" height="290"></canvas></div>
+<button class="big holdable" id="spinBtn">🎡 轉起來！</button><div class="hint">👆 點一下直接轉；持續壓著按鈕或轉盤會一直轉，放開才減速停下</div>
 <div class="result" id="wheelResult">抽到誰，誰接受任務！</div>
 </section>
 
@@ -101,8 +105,8 @@ label{font-weight:700}
 <section id="diceP" class="panel">
 <label>骰子數量</label>
 <select id="diceCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
-<div class="diceRow" id="diceRow"></div>
-<button class="big" id="diceBtn">🎲 搖骰子</button>
+<div class="diceRow holdable" id="diceRow" title="長按骰子，放開停止"></div>
+<button class="big holdable" id="diceBtn">🎲 搖骰子</button><div class="hint">👆 點一下直接搖；持續壓著按鈕或骰子會一直搖，放開才停下出點數</div>
 <div class="result" id="diceResult">比大小，點數大贏！</div>
 </section>
 
@@ -258,14 +262,72 @@ function drawWheel(){
  ctx.beginPath();ctx.arc(145,145,34,0,2*Math.PI);ctx.fillStyle="#fff";ctx.fill();ctx.fillStyle="#3b1054";ctx.font="bold 18px sans-serif";ctx.textAlign="center";ctx.fillText("GO!",145,152);
 }
 $("players").oninput=drawWheel;drawWheel();
-$("spinBtn").onclick=()=>{
- const p=players();if(p.length<2){$("wheelResult").textContent="至少輸入 2 位玩家喔！";return}
- drawWheel();const idx=Math.floor(Math.random()*p.length);const seg=360/p.length;
+let wheelBusy=false,wheelHold=null;
+function finishWheel(p,idx){$("wheelResult").innerHTML=`🎉 ${p[idx]}<br>${pickFrom("tasks")}`;wheelBusy=false;$("spinBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(200)}
+function spinWheel(){
+ if(wheelBusy)return;const p=players();if(p.length<2){$("wheelResult").textContent="至少輸入 2 位玩家喔！";return}
+ wheelBusy=true;drawWheel();const idx=randInt(p.length);const seg=360/p.length;
  const target=360*6+(360-(idx*seg+seg/2))-90;rotation+=target-(rotation%360);
+ $("wheel").style.transition="transform 4s cubic-bezier(.12,.8,.08,1)";
  $("wheel").style.transform=`rotate(${rotation}deg)`;$("spinBtn").disabled=true;
  $("wheelResult").textContent="轉轉轉…";
- setTimeout(()=>{$("wheelResult").innerHTML=`🎉 ${p[idx]}<br>${pickFrom("tasks")}`;$("spinBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(200)},4100);
-};
+ setTimeout(()=>finishWheel(p,idx),4100);
+}
+function startWheelHold(){
+ if(wheelBusy||wheelHold)return;const p=players();
+ if(p.length<2){$("wheelResult").textContent="至少輸入 2 位玩家喔！";return}
+ drawWheel();$("wheel").style.transition="none";
+ wheelHold={start:performance.now(),last:performance.now(),speed:120,raf:0};
+ $("wheelResult").textContent="🔥 按住轉轉轉…放開就減速停下！";
+ if(navigator.vibrate)navigator.vibrate(40);
+ const step=now=>{if(!wheelHold)return;const dt=Math.min(50,now-wheelHold.last);wheelHold.last=now;
+   wheelHold.speed=Math.min(1080,wheelHold.speed+dt*1.4); // 越按越快，上限 3 圈/秒
+   rotation+=wheelHold.speed*dt/1000;
+   $("wheel").style.transform=`rotate(${rotation}deg)`;
+   wheelHold.raf=requestAnimationFrame(step)};
+ wheelHold.raf=requestAnimationFrame(step);
+}
+function releaseWheelHold(){
+ if(!wheelHold)return;const held=performance.now()-wheelHold.start;const speed=wheelHold.speed;
+ cancelAnimationFrame(wheelHold.raf);wheelHold=null;
+ const p=players();wheelBusy=true;$("spinBtn").disabled=true;
+ const idx=randInt(p.length);const seg=360/p.length;
+ // 依放開時速度決定多轉幾圈再減速停在結果
+ const extraTurns=Math.max(2,Math.min(6,Math.round(speed/220)));
+ const desiredMod=((360-(idx*seg+seg/2))-90)%360;
+ const curMod=((rotation%360)+360)%360;
+ let delta=(desiredMod-curMod+360)%360;delta+=extraTurns*360;
+ rotation+=delta;
+ const dur=Math.round(1600+extraTurns*450);
+ $("wheel").style.transition=`transform ${dur}ms cubic-bezier(.12,.75,.08,1)`;
+ $("wheel").style.transform=`rotate(${rotation}deg)`;
+ $("wheelResult").textContent="放開了，減速中…誰會中獎？";
+ setTimeout(()=>finishWheel(p,idx),dur+80);
+}
+// 通用長按綁定：短按=原本功能，壓住>=220ms=持續模式，放開停止
+function bindHold(els,{onTap,onHoldStart,onHoldRelease,isBusy}){
+ let timer=null,holding=false,activeEl=null;
+ const clear=()=>{if(timer){clearTimeout(timer);timer=null}};
+ els.forEach(el=>{
+  el.addEventListener("pointerdown",e=>{
+    if(isBusy&&isBusy())return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}
+    activeEl=el;holding=false;el.classList.add("holding");
+    clear();timer=setTimeout(()=>{holding=true;onHoldStart()},220);
+  });
+  const up=e=>{
+    if(activeEl!==el)return;activeEl=null;el.classList.remove("holding");clear();
+    if(holding){holding=false;onHoldRelease()}
+    else if(e.type==="pointerup"){onTap()}
+  };
+  el.addEventListener("pointerup",up);
+  el.addEventListener("pointercancel",up);
+  el.addEventListener("pointerleave",e=>{if(activeEl===el&&e.pointerType==="mouse")up(e)});
+  el.addEventListener("contextmenu",e=>e.preventDefault());
+ });
+}
+bindHold([$("spinBtn"),$("wheelWrap")],{onTap:spinWheel,onHoldStart:startWheelHold,onHoldRelease:releaseWheelHold,isBusy:()=>wheelBusy});
 $("truthBtn").onclick=()=>$("truthResult").textContent="💬 "+pickFrom("truths");
 $("dareBtn").onclick=()=>$("truthResult").textContent="🔥 "+pickFrom("dares");
 $("randomBtn").onclick=()=>Math.random()<.5?$("truthBtn").click():$("dareBtn").click();
@@ -293,7 +355,9 @@ function rollVals(n){
  else diceStreak=0;
  lastDiceVals=[...vals];return vals;
 }
-$("diceBtn").onclick=()=>{
+let diceBusy=false,diceHold=null;
+function rollDice(){
+ if(diceBusy)return;diceBusy=true;
  const n=+$("diceCount").value;if($("diceRow").children.length!==n)showDice(Array(n).fill(1));
  if(diceAnim)cancelAnimationFrame(diceAnim);
  $("diceBtn").disabled=true;$("diceResult").textContent="搖搖搖… 🎲";
@@ -332,10 +396,44 @@ $("diceBtn").onclick=()=>{
    if(!done){diceAnim=requestAnimationFrame(frame)}
    else{const total=vals.reduce((a,b)=>a+b,0);
      $("diceResult").innerHTML=`🎲 ${vals.join(' + ')}<br>總點數 ${total} 點！`;
-     $("diceBtn").disabled=false;diceAnim=null;if(navigator.vibrate)navigator.vibrate(150)}
+     $("diceBtn").disabled=false;diceBusy=false;diceAnim=null;if(navigator.vibrate)navigator.vibrate(150)}
  }
  diceAnim=requestAnimationFrame(frame);
 };
+
+// 骰子長按：壓住持續翻滾，放開減速停下
+function startDiceHold(){
+ if(diceBusy||diceHold)return;
+ const n=+$("diceCount").value;if($("diceRow").children.length!==n)showDice(Array(n).fill(1));
+ const cubes=[...$("diceRow").querySelectorAll('.cube')];
+ const wraps=[...$("diceRow").querySelectorAll('.cubeWrap')];
+ diceHold={start:performance.now(),last:performance.now(),raf:0,speed:1,
+   states:cubes.map((cube,i)=>{const cur=diceTurns[i]||{x:0,y:0};
+     return{cube,wrap:wraps[i],x:cur.x,y:cur.y,
+       vx:(randInt(2)?1:-1)*(520+randInt(420)),vy:(randInt(2)?1:-1)*(520+randInt(420)),
+       phase:randInt(628)/100,amp:16+randInt(14)}})};
+ $("diceResult").textContent="🔥 按住搖搖搖…放開就停下！";
+ if(navigator.vibrate)navigator.vibrate(40);
+ const step=now=>{if(!diceHold)return;const dt=Math.min(50,now-diceHold.last)/1000;diceHold.last=now;
+   diceHold.speed=Math.min(2.2,diceHold.speed+dt*0.9);
+   const t=(now-diceHold.start)/1000;
+   diceHold.states.forEach((st,i)=>{st.x+=st.vx*diceHold.speed*dt;st.y+=st.vy*diceHold.speed*dt;
+     const bounce=Math.abs(Math.sin(t*9+st.phase))*st.amp;
+     const sway=Math.sin(t*11+st.phase)*14;
+     st.cube.style.transform=`rotateX(${st.x}deg) rotateY(${st.y}deg) rotateZ(${sway}deg)`;
+     if(st.wrap)st.wrap.style.transform=`translateY(${-bounce}px) scale(1.05)`;
+     diceTurns[i]={x:st.x,y:st.y}});
+   diceHold.raf=requestAnimationFrame(step)};
+ diceHold.raf=requestAnimationFrame(step);
+}
+function releaseDiceHold(){
+ if(!diceHold)return;cancelAnimationFrame(diceHold.raf);
+ const heldStates=diceHold.states;diceHold=null;
+ // 放開後用原本的減速搖骰邏輯停下出結果（從目前角度繼續轉）
+ $("diceResult").textContent="放開了，骰子減速中…";
+ rollDice();
+}
+bindHold([$("diceBtn"),$("diceRow")],{onTap:rollDice,onHoldStart:startDiceHold,onHoldRelease:releaseDiceHold,isBusy:()=>diceBusy});
 $("lotBtn").onclick=()=>{
  const max=Math.max(2,+$("lotMax").value||20);let t=0;$("lotBtn").disabled=true;
  const iv=setInterval(()=>{$("lotResult").textContent=1+Math.floor(Math.random()*max);if(++t>12){clearInterval(iv);
