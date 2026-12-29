@@ -171,6 +171,14 @@
         .contact-meta { display: flex; flex-direction: column; gap: 5px; font-size: 14px; color: #2d3748; line-height: 1.45; word-break: break-word; }
         .contact-phone-link { color: #0369a1; font-weight: bold; text-decoration: none; font-size: 15px; }
         .contact-phone-link:hover { text-decoration: underline; }
+        .contact-filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; flex-shrink: 0; }
+        .contact-filter-btn { flex: 1 1 auto; padding: 9px 10px; border-radius: 999px; border: 1.5px solid #a5f3fc; background: #fff; color: #164e63; font-size: 14px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .contact-filter-btn.active { background: #0891b2; border-color: #0891b2; color: #fff; }
+        .contact-cat-badge { display: inline-block; font-size: 12px; font-weight: bold; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+        .contact-cat-臺大院方 { background: #dbeafe; color: #1e40af; }
+        .contact-cat-公司同事 { background: #dcfce7; color: #166534; }
+        .contact-cat-工班人員 { background: #ffedd5; color: #9a3412; }
+        .contact-cat-其他 { background: #e5e7eb; color: #374151; }
         .contact-remark { font-size: 13px; color: #4a5568; background: #ecfeff; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; line-height: 1.45; margin-top: 8px; }
 
         /* 彈出彈窗 */
@@ -386,6 +394,15 @@
                         <input type="text" id="contactName" placeholder="例如：郭倪萍 / 內科部門診">
                     </div>
                     <div>
+                        <label class="field-label" for="contactCategory">🏷️ 分類</label>
+                        <select id="contactCategory">
+                            <option value="臺大院方">🏥 臺大院方</option>
+                            <option value="公司同事">🏢 公司同事</option>
+                            <option value="工班人員">🛠️ 工班人員</option>
+                            <option value="其他" selected>📁 其他</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="field-label" for="contactPhone">☎️ 電話或分機</label>
                         <input type="tel" id="contactPhone" placeholder="例如：267283、02-23123456 分機 123、0912345678">
                     </div>
@@ -411,7 +428,15 @@
                     <input type="file" id="contactCsvInput" style="display: none;" accept=".csv,text/csv" onchange="importContactsCSV(event)">
                 </div>
 
-                <input type="search" id="contactSearchInput" class="contact-search" placeholder="🔍 搜尋姓名、電話、分機或 Email..." oninput="renderContacts()">
+                <input type="search" id="contactSearchInput" class="contact-search" placeholder="🔍 搜尋姓名、電話、分機或 Email（可與分類篩選疊加）..." oninput="renderContacts()">
+
+                <div class="contact-filter-bar" id="contactFilterBar">
+                    <button type="button" class="contact-filter-btn active" data-cat="全部" onclick="setContactCategoryFilter('全部')">全部</button>
+                    <button type="button" class="contact-filter-btn" data-cat="臺大院方" onclick="setContactCategoryFilter('臺大院方')">🏥 臺大院方</button>
+                    <button type="button" class="contact-filter-btn" data-cat="公司同事" onclick="setContactCategoryFilter('公司同事')">🏢 公司同事</button>
+                    <button type="button" class="contact-filter-btn" data-cat="工班人員" onclick="setContactCategoryFilter('工班人員')">🛠️ 工班人員</button>
+                    <button type="button" class="contact-filter-btn" data-cat="其他" onclick="setContactCategoryFilter('其他')">📁 其他</button>
+                </div>
 
                 <div class="board-header">
                     <span style="font-weight: bold; color: #555;">聯絡人清單</span>
@@ -807,6 +832,26 @@
         // 存放已勾選要分享的便利貼 ID（僅存在目前工作階段，不同步到雲端）
         let selectedShareNoteIds = new Set();
 
+        const CONTACT_CATEGORIES = ['臺大院方', '公司同事', '工班人員', '其他'];
+        function normalizeContactCategoryValue(v) {
+            const t = String(v || '').trim();
+            if (CONTACT_CATEGORIES.includes(t)) return t;
+            if (/臺大|台大|院方/.test(t)) return '臺大院方';
+            if (/公司|同事/.test(t)) return '公司同事';
+            if (/工班|施工/.test(t)) return '工班人員';
+            return '';
+        }
+        function inferContactCategory(c) {
+            const valid = normalizeContactCategoryValue(c && c.category);
+            if (valid) return valid;
+            const text = [c && c.name, c && c.remark, c && c.email].map(v => String(v || '')).join(' ');
+            if (/施工人員|工班|緊急聯絡人/.test(text)) return '工班人員';
+            if (/ntuh\.gov\.tw/i.test(text) || /門診|護理|單位|病房|督導|兒醫|健大|西址|東址|化治|臺大|台大|院方|Leader/i.test(text)) return '臺大院方';
+            if (/sanfran\.com\.tw/i.test(text) || /公司|同事|添盈|迦達/.test(text)) return '公司同事';
+            return '其他';
+        }
+        window.inferContactCategory = inferContactCategory;
+
         function normalizeAllCollections() {
             window.calendarTasks.forEach(t => {
                 if (!t.id) t.id = 'task-' + Math.random() + Date.now();
@@ -839,6 +884,7 @@
                 if (c.email === undefined) c.email = '';
                 if (c.address === undefined) c.address = '';
                 if (c.remark === undefined) c.remark = '';
+                c.category = inferContactCategory(c);
             });
             window.constructionNotices.forEach(cn => {
                 if (!cn.id) cn.id = 'notice-' + Math.random() + Date.now();
@@ -911,8 +957,8 @@
                     notices.map(n => [n.issueDate, n.area, n.startDate, n.endDate || n.startDate,
                         (n.isSingleDay || n.startDate === n.endDate) ? '單日' : '區間', n.remark])) },
                 { name: '通訊錄.csv', count: (window.contacts || []).length, text: buildCSVAll(
-                    ['姓名', '電話或分機', 'email', '備註', '通訊地址'],
-                    (window.contacts || []).map(c => [c.name, c.phone, c.email, c.remark, c.address])) }
+                    ['姓名', '電話或分機', 'email', '備註', '通訊地址', '分類'],
+                    (window.contacts || []).map(c => [c.name, c.phone, c.email, c.remark, c.address, inferContactCategory(c)])) }
             ];
         }
         // 自寫 ZIP（store 不壓縮，免外部函式庫；UTF-8 檔名）
@@ -1091,7 +1137,8 @@
                 const matchEmail = (contact.email || '').toLowerCase().includes(query);
                 const matchAddress = (contact.address || '').toLowerCase().includes(query);
                 const matchRemark = (contact.remark || '').toLowerCase().includes(query);
-                if (matchName || matchPhone || matchEmail || matchAddress || matchRemark) {
+                const matchCategory = inferContactCategory(contact).toLowerCase().includes(query);
+                if (matchName || matchPhone || matchEmail || matchAddress || matchRemark || matchCategory) {
                     totalMatches++;
                     panel.innerHTML += `<div class="search-item click-action" onclick="jumpToContactFromSearch('${contact.id}')"><span class="search-badge badge-contact">📇 通訊錄</span><strong>${escapeHTML(contact.name || '未填姓名')}</strong>${contact.phone ? ' ☎️ ' + escapeHTML(contact.phone) : ''}</div>`;
                 }
@@ -2049,7 +2096,7 @@
 
         // ====== 📇 通訊錄管理核心 ======
         function buildContactText(contact) {
-            const lines = [`📇 ${contact.name || '未填姓名'}`];
+            const lines = [`📇 ${contact.name || '未填姓名'}`, `🏷️ 分類：${inferContactCategory(contact)}`];
             if ((contact.phone || '').trim()) lines.push(`☎️ 電話/分機：${contact.phone.trim()}`);
             if ((contact.email || '').trim()) lines.push(`✉️ Email：${contact.email.trim()}`);
             if ((contact.address || '').trim()) lines.push(`🏠 通訊地址：${contact.address.trim()}`);
@@ -2076,15 +2123,16 @@
             const email = document.getElementById('contactEmail').value.trim();
             const address = document.getElementById('contactAddress').value.trim();
             const remark = document.getElementById('contactRemark').value.trim();
+            const category = normalizeContactCategoryValue(document.getElementById('contactCategory').value) || '其他';
             if (!name) { alert("請填寫姓名！"); return; }
             if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { alert("Email 格式不正確，請檢查！"); return; }
             btn.disabled = true;
             try {
                 if (targetId) {
                     const idx = window.contacts.findIndex(c => c.id === targetId);
-                    if (idx !== -1) window.contacts[idx] = { ...window.contacts[idx], name, phone, email, address, remark };
+                    if (idx !== -1) window.contacts[idx] = { ...window.contacts[idx], name, phone, email, address, remark, category };
                 } else {
-                    window.contacts.unshift({ id: 'contact-' + Date.now() + Math.random(), name, phone, email, address, remark });
+                    window.contacts.unshift({ id: 'contact-' + Date.now() + Math.random(), name, phone, email, address, remark, category });
                 }
                 await window.persistAllData();
                 clearContactForm();
@@ -2103,6 +2151,7 @@
             document.getElementById('contactEmail').value = contact.email || '';
             document.getElementById('contactAddress').value = contact.address || '';
             document.getElementById('contactRemark').value = contact.remark || '';
+            document.getElementById('contactCategory').value = inferContactCategory(contact);
             document.getElementById('btnSaveContact').innerText = '💾 儲存聯絡人修改';
             document.getElementById('btnSaveContact').style.background = '#0e7490';
             document.getElementById('btnCancelContactEdit').style.display = 'block';
@@ -2116,6 +2165,7 @@
             document.getElementById('contactEmail').value = '';
             document.getElementById('contactAddress').value = '';
             document.getElementById('contactRemark').value = '';
+            document.getElementById('contactCategory').value = (typeof contactCategoryFilter !== 'undefined' && CONTACT_CATEGORIES.includes(contactCategoryFilter)) ? contactCategoryFilter : '其他';
             document.getElementById('btnSaveContact').innerText = '新增聯絡人';
             document.getElementById('btnSaveContact').style.background = '#0066cc';
             document.getElementById('btnCancelContactEdit').style.display = 'none';
@@ -2148,23 +2198,45 @@
             window.open(lineUrl, '_blank', 'noopener,noreferrer');
         }
 
+        let contactCategoryFilter = '全部';
+        function setContactCategoryFilter(cat) {
+            contactCategoryFilter = (cat === '全部' || CONTACT_CATEGORIES.includes(cat)) ? cat : '全部';
+            document.querySelectorAll('#contactFilterBar .contact-filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.cat === contactCategoryFilter);
+            });
+            renderContacts();
+        }
+        window.setContactCategoryFilter = setContactCategoryFilter;
+
         function renderContacts() {
             const container = document.getElementById('contactListContainer');
             if (!container) return;
             const query = (document.getElementById('contactSearchInput')?.value || '').trim().toLowerCase();
+            (window.contacts || []).forEach(c => { c.category = inferContactCategory(c); });
             const sorted = [...(window.contacts || [])].sort((a, b) =>
                 String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant'));
-            const filtered = query ? sorted.filter(c =>
-                [c.name, c.phone, c.email, c.address, c.remark].some(v => String(v || '').toLowerCase().includes(query))) : sorted;
+            // 篩選按鈕顯示各分類人數
+            document.querySelectorAll('#contactFilterBar .contact-filter-btn').forEach(btn => {
+                const cat = btn.dataset.cat;
+                const n = cat === '全部' ? sorted.length : sorted.filter(c => c.category === cat).length;
+                const label = { '全部': '全部', '臺大院方': '🏥 臺大院方', '公司同事': '🏢 公司同事', '工班人員': '🛠️ 工班人員', '其他': '📁 其他' }[cat] || cat;
+                btn.textContent = `${label} (${n})`;
+                btn.classList.toggle('active', cat === contactCategoryFilter);
+            });
+            let filtered = contactCategoryFilter === '全部' ? sorted : sorted.filter(c => c.category === contactCategoryFilter);
+            if (query) filtered = filtered.filter(c =>
+                [c.name, c.phone, c.email, c.address, c.remark, c.category].some(v => String(v || '').toLowerCase().includes(query)));
             const countEl = document.getElementById('contactCountText');
-            if (countEl) countEl.textContent = query ? `找到 ${filtered.length} / 共 ${sorted.length} 人` : `共 ${sorted.length} 人`;
+            if (countEl) countEl.textContent = (contactCategoryFilter !== '全部' || query)
+                ? `${contactCategoryFilter !== '全部' ? contactCategoryFilter + '・' : ''}找到 ${filtered.length} / 共 ${sorted.length} 人`
+                : `共 ${sorted.length} 人`;
             container.innerHTML = '';
             if (sorted.length === 0) {
                 container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">目前沒有任何聯絡人</p>`;
                 return;
             }
             if (filtered.length === 0) {
-                container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">找不到符合「${escapeHTML(query)}」的聯絡人</p>`;
+                container.innerHTML = `<p style="text-align:center; color:#999; margin-top:20px;">找不到符合${contactCategoryFilter !== '全部' ? '「' + escapeHTML(contactCategoryFilter) + '」分類' : ''}${query ? '「' + escapeHTML(query) + '」' : ''}的聯絡人</p>`;
                 return;
             }
             filtered.forEach((contact) => {
@@ -2185,7 +2257,7 @@
                     ? `<div class="contact-remark"><strong>備註：</strong>${escapeHTML(contact.remark.trim())}</div>` : '';
                 div.innerHTML = `
                     <div class="contact-card-header">
-                        <div class="contact-name">👤 ${escapeHTML(contact.name || '未填姓名')}</div>
+                        <div class="contact-name">👤 ${escapeHTML(contact.name || '未填姓名')}<span class="contact-cat-badge contact-cat-${escapeHTML(contact.category)}">${escapeHTML(contact.category)}</span></div>
                         <div class="note-header-right">
                             <button type="button" class="card-share-btn" title="複製聯絡人資料" onclick="event.stopPropagation(); copyContact('${contact.id}')">📋</button>
                             <button type="button" class="card-share-btn" title="分享至 LINE" onclick="event.stopPropagation(); shareContactToLine('${contact.id}')">LINE</button>
@@ -2208,10 +2280,10 @@
         }
 
         function buildContactsCSV(contacts) {
-            const header = ['姓名', '電話或分機', 'email', '備註', '通訊地址'];
+            const header = ['姓名', '電話或分機', 'email', '備註', '通訊地址', '分類'];
             const lines = [header.join(',')];
             (contacts || []).forEach(c => {
-                lines.push([c.name, c.phone, c.email, c.remark, c.address].map(csvEscapeField).join(','));
+                lines.push([c.name, c.phone, c.email, c.remark, c.address, inferContactCategory(c)].map(csvEscapeField).join(','));
             });
             return '\ufeff' + lines.join('\r\n') + '\r\n';
         }
@@ -2263,15 +2335,16 @@
                 '電話或分機': 'phone', '電話': 'phone', '分機': 'phone', 'phone': 'phone', 'tel': 'phone',
                 'email': 'email', 'e-mail': 'email', '信箱': 'email', '電子郵件': 'email',
                 '備註': 'remark', 'remark': 'remark', 'note': 'remark',
-                '通訊地址': 'address', '地址': 'address', 'address': 'address'
+                '通訊地址': 'address', '地址': 'address', 'address': 'address',
+                '分類': 'category', '類別': 'category', 'category': 'category'
             };
             const result = { toAdd: [], duplicates: [], errors: [], total: 0 };
             if (!rows || rows.length === 0) { result.errors.push('檔案是空的'); return result; }
             const header = rows[0].map(h => headerMap[String(h || '').trim().toLowerCase()] || null);
             const hasHeader = header.includes('name');
             const col = hasHeader
-                ? { name: header.indexOf('name'), phone: header.indexOf('phone'), email: header.indexOf('email'), remark: header.indexOf('remark'), address: header.indexOf('address') }
-                : { name: 0, phone: 1, email: 2, remark: 3, address: 4 };
+                ? { name: header.indexOf('name'), phone: header.indexOf('phone'), email: header.indexOf('email'), remark: header.indexOf('remark'), address: header.indexOf('address'), category: header.indexOf('category') }
+                : { name: 0, phone: 1, email: 2, remark: 3, address: 4, category: 5 };
             const seen = new Set((existing || []).map(c => contactDupKey(c.name, c.phone)));
             const start = hasHeader ? 1 : 0;
             for (let i = start; i < rows.length; i++) {
@@ -2279,7 +2352,8 @@
                 if (!r || r.every(v => String(v || '').trim() === '')) continue;
                 result.total++;
                 const get = idx => idx >= 0 && idx < r.length ? String(r[idx] || '').trim() : '';
-                const contact = { name: get(col.name), phone: get(col.phone), email: get(col.email), remark: get(col.remark), address: get(col.address) };
+                const contact = { name: get(col.name), phone: get(col.phone), email: get(col.email), remark: get(col.remark), address: get(col.address), category: '' };
+                contact.category = normalizeContactCategoryValue(get(col.category)) || inferContactCategory(contact);
                 const lineNo = i + 1;
                 if (!contact.name) { result.errors.push(`第 ${lineNo} 行：缺姓名`); continue; }
                 if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
