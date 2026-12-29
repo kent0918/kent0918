@@ -51,6 +51,11 @@ label{font-weight:700}
 .cubeWrap{will-change:transform}
 .customList{width:100%;min-height:220px;line-height:1.6}
 .countHint{font-size:14px;opacity:.85;margin-top:8px;text-align:center}
+.actGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actGrid label{margin-top:6px}
+.timeBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.timeBtn{padding:12px 2px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.timeBtn.active{background:#ffb300;color:#3b1054}
 .small{padding:14px;border:0;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;font-size:17px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
 
 </style>
@@ -146,10 +151,31 @@ label{font-weight:700}
 </section>
 
 <section id="actP" class="panel">
-<div class="hint">一個人看題目比手畫腳，不能說話，其他人猜。60 秒計時！</div>
+<div class="hint" id="actHint">一個人看題目比手畫腳，不能說話，其他人猜。</div>
+<div class="actGrid">
+<div><label>📂 題目分類</label><select id="actCat"></select></div>
+<div><label>⏰ 自訂秒數</label><input id="actTimeCustom" type="number" min="5" max="600" step="5" value="60"></div>
+</div>
+<label style="display:block;margin-top:12px">計時時間（會記住）</label>
+<div class="timeBtns" id="actTimeBtns">
+<button class="timeBtn" data-sec="30">30 秒</button>
+<button class="timeBtn" data-sec="60">60 秒</button>
+<button class="timeBtn" data-sec="90">90 秒</button>
+<button class="timeBtn" data-sec="120">120 秒</button>
+</div>
+<div class="hint">也可以在右上「自訂秒數」輸入 5–600 秒，按 Enter 或離開欄位就會記住。</div>
 <button class="big" id="actBtn">🎭 出題＋開始計時</button>
 <div class="row"><button class="small" id="actOk">✅ 猜對了 +1 分</button><button class="small" id="actSkip">⏭️ 跳過換一題</button></div>
 <div class="result" id="actResult">準備好了嗎？分數 0</div>
+<label style="display:block;margin-top:16px">➕ 快速新增題目</label>
+<div class="actGrid">
+<div><input id="actAddTopic" type="text" placeholder="例如：企鵝走路"></div>
+<div><select id="actAddCat">
+<option>動物</option><option>食物</option><option>動作</option><option>職業</option><option>運動</option><option>日常</option><option selected>自訂</option>
+</select></div>
+</div>
+<button class="small" id="actAddBtn">➕ 加入題庫（馬上可抽）</button>
+<div class="hint" id="actAddMsg">新增的題目會存在你的手機；也可在 ⚙️ 自訂分頁整批編輯。</div>
 </section>
 
 <section id="customP" class="panel">
@@ -199,12 +225,16 @@ dares:["學貓叫三聲 🐱","用台語說一句話","模仿一位朋友的招�
 kingCmds:["指定一個號碼喝一杯","指定兩個號碼一起乾杯","指定一個號碼唱一句歌","指定一個號碼做鬼臉拍照","指定一個號碼說真心話","指定一個號碼跟國王乾杯","指定兩個號碼猜拳，輸的喝","指定一個號碼學動物叫","指定一個號碼跳十秒舞","全體一起乾杯，國王免喝","指定一個號碼喝半杯","指定一個號碼講一個笑話","指定兩個號碼擊掌十次","指定一個號碼模仿國王","指定一個號碼用台語說話","指定兩個號碼比愛心拍照","指定一個號碼做十下深蹲","指定一個號碼說一個秘密","指定兩個號碼猜拳，贏的免喝","指定一個號碼學機器人","全體站起來乾杯","指定一個號碼唱副歌","指定一個號碼跟左邊乾杯","指定兩個號碼交換座位","指定一個號碼說繞口令","指定一個號碼做鬼臉十秒","指定兩個號碼一起跳舞","指定一個號碼喝一口＋吉祥話","國王指定下一位國王候選人","指定一個號碼模仿新聞主播"],
 mostQs:["誰最有可能遲到？","誰最有可能半夜吃宵夜？","誰最有可能把手機掉進馬桶？","誰最有可能在KTV搶麥克風？","誰最有可能睡過頭錯過飛機？","誰最有可能中樂透？","誰最有可能被自己的笑話笑死？","誰最有可能養十隻貓？","誰最有可能去環遊世界？","誰最有可能忘記朋友生日？","誰最有可能喝醉跳舞？","誰最有可能成為網紅？","誰最有可能在電梯裡放屁裝沒事？","誰最有可能一天喝五杯手搖？","誰最有可能把車鑰匙鎖在車裡？","誰最有可能在會議中睡著？","誰最有可能買東西買到忘記付錢？","誰最有可能把鹽當糖？","誰最有可能迷路還說自己知道路？","誰最有可能一天滑手機十小時？","誰最有可能吃到飽吃到扶牆？","誰最有可能在浴室開演唱會？","誰最有可能忘記自己停車停哪？","誰最有可能被蚊子最愛？","誰最有可能搶到演唱會門票？","誰最有可能熬夜追劇到天亮？","誰最有可能把訊息傳錯群組？","誰最有可能在夜市吃遍每一攤？","誰最有可能學新技能三天就放棄？","誰最有可能拍照永遠閉眼？","誰最有可能在雨天忘記帶傘？","誰最有可能成為老闆？","誰最有可能養植物養到枯掉？","誰最有可能在KTV點老歌？","誰最有可能笑點最低？"],
 neverQs:["我從來沒有熬夜追劇到天亮","我從來沒有在公共場合跌倒","我從來沒有吃過臭豆腐","我從來沒有唱歌唱到燒聲","我從來沒有忘記帶錢包出門","我從來沒有被蚊子叮到睡不著","我從來沒有在電影院睡著","我從來沒有把訊息傳錯人","我從來沒有一天沒滑手機","我從來沒有吃辣吃到哭","我從來沒有迷路超過一小時","我從來沒有在浴室唱歌被鄰居聽到","我從來沒有睡過頭遲到","我從來沒有把鑰匙忘在家裡","我從來沒有吃過榴槤","我從來沒有搭錯車","我從來沒有在電梯裡卡住","我從來沒有忘記朋友生日","我從來沒有一天喝超過三杯咖啡","我從來沒有在海邊被浪打濕全身","我從來沒有騎車淋雨回家","我從來沒有買過後悔的東西","我從來沒有在KTV唱到沒聲音","我從來沒有吃宵夜吃到胃痛","我從來沒有把手機摔裂螢幕","我從來沒有在會議中打瞌睡","我從來沒有迷路用導航還走錯","我從來沒有一口氣吃完一整顆西瓜","我從來沒有在冬天吃冰淇淋","我從來沒有忘記帶傘淋成落湯雞"],
-actTopics:["打籃球","刷牙","騎機車","吃拉麵","跳繩","游泳","彈吉他","釣魚","打麻將","洗頭","開車","唱KTV","打羽毛球","做瑜珈","遛狗","煮火鍋","滑手機","拍照","打噴嚏","跳舞","踢足球","化妝","修理東西","喝珍珠奶茶","玩飛鏢","騎腳踏車","打桌球","睡覺打呼","剪頭髮","釣蝦","打高爾夫","滑雪","衝浪","烤肉","包水餃","打太極","吹頭髮","擦窗戶","遛貓","打保齡球","彈鋼琴","拉小提琴","打鼓","騎馬","划船","爬山","露營搭帳篷","放風箏","打蚊子","吃西瓜"],
+actTopics:["運動|打籃球","運動|跳繩","運動|游泳","運動|打羽毛球","運動|做瑜珈","運動|踢足球","運動|騎腳踏車","運動|打桌球","運動|打高爾夫","運動|滑雪","運動|衝浪","運動|打保齡球","運動|騎馬","運動|划船","運動|爬山","運動|打太極","日常|刷牙","日常|騎機車","日常|洗頭","日常|開車","日常|遛狗","日常|滑手機","日常|拍照","日常|化妝","日常|睡覺打呼","日常|剪頭髮","日常|吹頭髮","日常|擦窗戶","日常|遛貓","日常|露營搭帳篷","日常|放風箏","日常|打蚊子","食物|吃拉麵","食物|煮火鍋","食物|喝珍珠奶茶","食物|烤肉","食物|包水餃","食物|吃西瓜","食物|吃壽司","食物|吃冰淇淋","食物|剝蝦子","食物|吃臭豆腐","食物|喝咖啡","食物|吃漢堡","食物|啃雞腿","食物|吃泡麵","食物|切蛋糕","動作|彈吉他","動作|釣魚","動作|打麻將","動作|唱KTV","動作|打噴嚏","動作|跳舞","動作|修理東西","動作|玩飛鏢","動作|釣蝦","動作|彈鋼琴","動作|拉小提琴","動作|打鼓","動作|學企鵝走路","動作|學機器人走路","動作|做鬼臉","動作|比愛心","動作|揮手道別","動作|鼓掌叫好","動物|貓咪洗臉","動物|狗狗搖尾巴","動物|企鵝走路","動物|猴子抓癢","動物|大象甩鼻子","動物|兔子跳","動物|青蛙跳","動物|老虎咆哮","動物|小鳥飛翔","動物|魚游泳","動物|烏龜爬行","動物|蝴蝶飛舞","動物|熊貓吃竹子","動物|長頸鹿吃樹葉","職業|醫生看診","職業|老師上課","職業|警察指揮交通","職業|消防員滅火","職業|廚師炒菜","職業|理髮師剪髮","職業|歌手唱歌","職業|司機開公車","職業|農夫插秧","職業|郵差送信","職業|攝影師拍照","職業|魔術師變魔術","職業|牙醫拔牙","職業|導遊帶團"],
 cardTasks:["K 國王：指定一個人喝一杯","Q 皇后：女生免喝，男生乾杯","J 王子：跟左邊的人乾杯","A：全場一起乾杯","紅色牌：自己喝半杯","黑色牌：指定下一位抽牌","數字牌：唸出數字，大家倒數乾杯","J/Q/K：做一個帥氣姿勢拍照","抽到偶數：跟右邊乾杯","抽到奇數：自己喝一口","抽到 7：全場安靜三秒，笑的人喝","抽到 10：指定兩個人猜拳","紅心：跟對面的人乾杯","黑桃：學一種動物叫","梅花：唱一句歌","方塊：說一個笑話","抽到 2：免喝，指定別人","抽到 3：連喝三口","抽到 5：跟五個人擊掌","抽到 8：跳八秒舞","抽到 9：說繞口令","抽到 J：模仿一位朋友","抽到 Q：做鬼臉拍照","抽到 K：國王下一個指令"]
 };
 const LS_KEY="partyCustomV1";
 function loadLists(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return JSON.parse(JSON.stringify(DEFAULTS));
- const saved=JSON.parse(raw);const out={};for(const k in DEFAULTS)out[k]=(Array.isArray(saved[k])&&saved[k].length)?saved[k]:[...DEFAULTS[k]];return out}
+ const saved=JSON.parse(raw);const out={};for(const k in DEFAULTS)out[k]=(Array.isArray(saved[k])&&saved[k].length)?saved[k]:[...DEFAULTS[k]];
+ // 舊版比手畫腳題目沒有分類：把認得的舊題目自動補上分類，自訂題目原樣保留（歸「自訂」），不增刪題目
+ if(Array.isArray(saved.actTopics)){const known={};DEFAULTS.actTopics.forEach(e=>{known[e.split("|")[1]]=e});
+  out.actTopics=[...new Set(out.actTopics.map(e=>e.includes("|")?e:(known[e.trim()]||e)))]}
+ return out}
  catch(e){return JSON.parse(JSON.stringify(DEFAULTS))}}
 let L=loadLists();
 function saveLists(){try{localStorage.setItem(LS_KEY,JSON.stringify(L))}catch(e){}}
@@ -339,15 +369,82 @@ $("bombBtn").onclick=()=>{const g=+$("bombGuess").value;
 // 誰最有可能 / 我有你沒有
 $("mostBtn").onclick=()=>{$("mostResult").innerHTML=`🤔 ${pickFrom("mostQs")}<br><span style="font-size:18px">3、2、1 一起指！被指最多的人喝</span>`};
 $("neverBtn").onclick=()=>{$("mostResult").innerHTML=`🙋 ${pickFrom("neverQs")}<br><span style="font-size:18px">有做過的人喝！</span>`};
-// 比手畫腳
-let actScore=0,actTimer=null;
-function actNext(){clearInterval(actTimer);let sec=60;const topic=pickFrom("actTopics");
- $("actResult").innerHTML=`🎭 題目：${topic}<br><span style="font-size:18px">⏰ ${sec} 秒｜分數 ${actScore}</span>`;
- actTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(actTimer);$("actResult").innerHTML=`⏰ 時間到！題目是「${topic}」<br>分數 ${actScore}，沒猜對的人喝！`;if(navigator.vibrate)navigator.vibrate(300)}
-  else $("actResult").innerHTML=`🎭 題目：${topic}<br><span style="font-size:18px">⏰ ${sec} 秒｜分數 ${actScore}</span>`},1000)}
+// 比手畫腳：分類 + 自訂時間 + 頁內快速新增（題目格式「分類|題目」，舊版無分類題目自動歸「自訂」）
+let actScore=0,actTimer=null,actBag=[],actBagKey="";
+const ACT_SET_KEY="partyActSettingsV1";
+let actSettings={sec:60,cat:"全部"};
+try{const saved=JSON.parse(localStorage.getItem(ACT_SET_KEY)||"null");
+ if(saved&&+saved.sec>=5&&+saved.sec<=600)actSettings.sec=+saved.sec;
+ if(saved&&saved.cat)actSettings.cat=String(saved.cat)}catch(e){}
+function saveActSettings(){try{localStorage.setItem(ACT_SET_KEY,JSON.stringify(actSettings))}catch(e){}}
+function escHtml(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function parseAct(entry){const i=String(entry).indexOf("|");
+ if(i>0)return{cat:String(entry).slice(0,i).trim()||"自訂",topic:String(entry).slice(i+1).trim()};
+ return{cat:"自訂",topic:String(entry).trim()}}
+function actPool(){const cat=actSettings.cat;
+ return L.actTopics.map(parseAct).filter(x=>x.topic&&(cat==="全部"||x.cat===cat))}
+function refreshActCats(){
+ const cats=["全部",...new Set(L.actTopics.map(x=>parseAct(x).cat).filter(Boolean))];
+ if(!cats.includes(actSettings.cat))actSettings.cat="全部";
+ $("actCat").innerHTML=cats.map(c=>{
+   const n=c==="全部"?actPoolAll():L.actTopics.map(parseAct).filter(x=>x.cat===c&&x.topic).length;
+   return `<option value="${escHtml(c)}">${escHtml(c)}（${n} 題）</option>`}).join("");
+ $("actCat").value=actSettings.cat;updateActHint();
+}
+function actPoolAll(){return L.actTopics.map(parseAct).filter(x=>x.topic).length}
+function updateActHint(){
+ const n=actPool().length;
+ $("actHint").textContent=`一個人看題目比手畫腳，不能說話，其他人猜。${actSettings.cat}共 ${n} 題，${actSettings.sec} 秒計時！`;
+ document.querySelectorAll("#actTimeBtns .timeBtn").forEach(b=>b.classList.toggle("active",+b.dataset.sec===actSettings.sec));
+ if(document.activeElement!==$("actTimeCustom"))$("actTimeCustom").value=actSettings.sec;
+}
+function setActSec(sec,msg){
+ sec=Math.round(+sec);
+ if(!sec||sec<5||sec>600){$("actAddMsg").textContent="⏰ 秒數請輸入 5–600 秒喔！";updateActHint();return false}
+ actSettings.sec=sec;saveActSettings();updateActHint();
+ if(msg)$("actAddMsg").textContent=`⏰ 計時改成 ${sec} 秒，已記住，下一題生效！`;
+ return true;
+}
+document.querySelectorAll("#actTimeBtns .timeBtn").forEach(b=>b.onclick=()=>setActSec(+b.dataset.sec,true));
+$("actTimeCustom").addEventListener("change",e=>setActSec(e.target.value,true));
+$("actTimeCustom").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setActSec(e.target.value,true);e.target.blur()}});
+$("actCat").onchange=e=>{actSettings.cat=e.target.value;actBag=[];saveActSettings();updateActHint();
+ $("actAddMsg").textContent=`📂 已切換到「${actSettings.cat}」，共 ${actPool().length} 題。`};
+function nextActTopic(){
+ const pool=actPool();if(!pool.length)return null;
+ const key=actSettings.cat+"|"+pool.length+"|"+L.actTopics.join("\n");
+ if(actBagKey!==key||!actBag.length){
+   actBag=[...pool];actBagKey=key;
+   for(let i=actBag.length-1;i>0;i--){const j=randInt(i+1);[actBag[i],actBag[j]]=[actBag[j],actBag[i]]}
+ }
+ return actBag.pop();
+}
+function actNext(){clearInterval(actTimer);const item=nextActTopic();
+ if(!item){$("actResult").innerHTML=`📂「${escHtml(actSettings.cat)}」目前沒有題目<br><span style="font-size:18px">切換「全部」或在下方快速新增一題！</span>`;return}
+ let sec=actSettings.sec;const topic=item.topic;
+ const show=()=>{$("actResult").innerHTML=`🎭 題目：${escHtml(topic)}<br><span style="font-size:18px">📂 ${escHtml(item.cat)}｜⏰ ${sec} 秒｜分數 ${actScore}</span>`};
+ show();
+ actTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(actTimer);
+   $("actResult").innerHTML=`⏰ 時間到！題目是「${escHtml(topic)}」<br>分數 ${actScore}，沒猜對的人喝！`;
+   if(navigator.vibrate)navigator.vibrate(300)}else show()},1000)}
 $("actBtn").onclick=()=>{actScore=0;actNext()};
 $("actOk").onclick=()=>{actScore++;actNext()};
 $("actSkip").onclick=actNext;
+function addActTopic(){
+ const topic=$("actAddTopic").value.trim().replace(/\|/g,"｜");
+ const cat=$("actAddCat").value;
+ if(!topic){$("actAddMsg").textContent="先輸入題目再按加入喔！";$("actAddTopic").focus();return}
+ const entry=`${cat}|${topic}`;
+ if(L.actTopics.includes(entry)){$("actAddMsg").textContent=`「${topic}」已經在「${cat}」題庫裡了！`;return}
+ L.actTopics.push(entry);delete bags.actTopics;actBag=[];saveLists();refreshActCats();
+ if($("customCat").value==="actTopics")refreshCustom();
+ $("actAddTopic").value="";
+ $("actAddMsg").textContent=`✅ 已加入「${cat}」：${topic}（題庫共 ${L.actTopics.length} 題，馬上可抽）`;
+ if(navigator.vibrate)navigator.vibrate(80);
+}
+$("actAddBtn").onclick=addActTopic;
+$("actAddTopic").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addActTopic()}});
+refreshActCats();
 // 撲克牌
 const suits=[["♠️",0],["♥️",1],["♦️",1],["♣️",0]];
 const ranks=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
@@ -379,7 +476,7 @@ $("bjStand").onclick=()=>{if(!bjOn){$("cardResult").textContent="先按「21 點
 // ===== 自訂清單 UI =====
 const catNames={tasks:"轉盤懲罰任務",truths:"真心話",dares:"大冒險",kingCmds:"國王指令",mostQs:"誰最有可能",neverQs:"我有你沒有",actTopics:"比手畫腳",cardTasks:"國王牌任務"};
 function refreshCustom(){const k=$("customCat").value;$("customText").value=L[k].join("\n");
- $("customCount").textContent=`目前 ${L[k].length} 筆（預設 ${DEFAULTS[k].length} 筆）・一行一筆，可新增/刪除`}
+ $("customCount").textContent=`目前 ${L[k].length} 筆（預設 ${DEFAULTS[k].length} 筆）・一行一筆，可新增/刪除`+(k==="actTopics"?"・格式「分類|題目」，例如 動物|企鵝走路；沒寫分類會歸「自訂」":"")}
 $("customCat").onchange=refreshCustom;refreshCustom();
 $("customAddBtn").onclick=()=>{const v=$("customAdd").value.trim();if(!v)return;
  $("customText").value=($("customText").value.trim()?$("customText").value.trim()+"\n":"")+v;$("customAdd").value="";
@@ -387,9 +484,9 @@ $("customAddBtn").onclick=()=>{const v=$("customAdd").value.trim();if(!v)return;
 $("customSaveBtn").onclick=()=>{const k=$("customCat").value;
  const items=$("customText").value.split("\n").map(x=>x.trim()).filter(Boolean);
  if(!items.length){$("customResult").textContent="至少留一筆喔！";return}
- L[k]=[...new Set(items)];delete bags[k];saveLists();refreshCustom();
+ L[k]=[...new Set(items)];delete bags[k];saveLists();refreshCustom();if(k==="actTopics"){actBag=[];refreshActCats()}
  $("customResult").innerHTML=`✅ 已儲存「${catNames[k]}」共 ${L[k].length} 筆，遊戲馬上用新清單！`};
-$("customResetBtn").onclick=()=>{const k=$("customCat").value;L[k]=[...DEFAULTS[k]];delete bags[k];saveLists();refreshCustom();
+$("customResetBtn").onclick=()=>{const k=$("customCat").value;L[k]=[...DEFAULTS[k]];delete bags[k];saveLists();refreshCustom();if(k==="actTopics"){actBag=[];refreshActCats()}
  $("customResult").textContent=`↩️ 已還原「${catNames[k]}」預設 ${DEFAULTS[k].length} 筆`};
 try{new QRCode($("qrcode"),{text:location.href,width:170,height:170})}catch(e){}
 $("shareBtn").onclick=async()=>{
