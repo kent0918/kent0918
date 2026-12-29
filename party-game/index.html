@@ -293,7 +293,7 @@ function spinWheel(){
  $("wheel").style.transition="transform 4s cubic-bezier(.12,.8,.08,1)";
  $("wheel").style.transform=`rotate(${rotation}deg)`;$("spinBtn").disabled=true;
  $("wheelResult").textContent="轉轉轉…";
- syncSend({game:"wheel",players:p,idx,task,turns:6,dur:4000});
+ syncSend({game:"wheel",players:p,idx,winner:p[idx],task,turns:6,dur:4000});
  setTimeout(()=>finishWheel(p,idx,task),4100);
 }
 function startWheelHold(){
@@ -326,7 +326,7 @@ function releaseWheelHold(){
  $("wheel").style.transition=`transform ${dur}ms cubic-bezier(.12,.75,.08,1)`;
  $("wheel").style.transform=`rotate(${rotation}deg)`;
  $("wheelResult").textContent="放開了，減速中…誰會中獎？";
- syncSend({game:"wheel",players:p,idx,task,turns:extraTurns,dur});
+ syncSend({game:"wheel",players:p,idx,winner:p[idx],task,turns:extraTurns,dur});
  setTimeout(()=>finishWheel(p,idx,task),dur+80);
 }
 // 通用長按綁定：短按=原本功能，壓住>=220ms=持續模式，放開停止
@@ -632,7 +632,7 @@ $("shareBtn").onclick=async()=>{
 // ===== 👥 即時連線同步（MQTT 公共 broker，免註冊）=====
 const SYNC_BROKER="wss://broker.emqx.io:8084/mqtt";
 let syncClient=null,syncRoom="",syncId="p"+Math.random().toString(36).slice(2,10);
-let syncMembers=new Map(),syncSeen=new Set(),syncHeartbeat=null,syncPrune=null,applyingRemote=false;
+let syncMembers=new Map(),syncSeen=new Set(),syncHeartbeat=null,syncPrune=null,applyingRemote=false,syncJoinedAt=0;
 let myNameVal=localStorage.getItem("partyName")||"";
 if(myNameVal)$("myName").value=myNameVal;
 function roomLink(){return location.origin+location.pathname+(syncRoom?"?room="+syncRoom:"")}
@@ -641,25 +641,25 @@ function syncToast(msg){const t=$("syncToast");t.textContent=msg;t.style.display
  clearTimeout(syncToast._t);syncToast._t=setTimeout(()=>t.style.display="none",4500)}
 function syncSend(obj){
  if(!syncClient||!syncRoom||applyingRemote)return;
- const msg={...obj,kind:"event",id:syncId,name:$("myName").value.trim()||"玩家",
+ const msg={...obj,kind:"event",id:syncId,joined:syncJoinedAt,name:$("myName").value.trim()||"玩家",
    eid:syncId+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),ts:Date.now()};
  syncSeen.add(msg.eid);
  try{syncClient.publish("kentparty/v1/"+syncRoom,JSON.stringify(msg),{qos:0})}catch(e){}
 }
 function syncPresence(kind){
  if(!syncClient||!syncRoom)return;
- const msg={kind:kind||"presence",id:syncId,name:$("myName").value.trim()||"玩家",ts:Date.now()};
+ const msg={kind:kind||"presence",id:syncId,joined:syncJoinedAt,name:$("myName").value.trim()||"玩家",ts:Date.now()};
  try{syncClient.publish("kentparty/v1/"+syncRoom,JSON.stringify(msg),{qos:0})}catch(e){}
 }
 function renderMembers(){
  const now=Date.now();
  for(const[k,v]of syncMembers)if(now-v.ts>11000)syncMembers.delete(k);
- const list=[...syncMembers.entries()].sort((a,b)=>a[1].joined-b[1].joined);
+ const list=[...syncMembers.entries()].sort((a,b)=>(a[1].joined-b[1].joined)||(a[0]<b[0]?-1:a[0]>b[0]?1:0));
  $("playerChips").innerHTML=list.map(([id,v])=>
   `<span class="chip ${id===syncId?"me":""}">${id===syncId?"🟢":"👤"} ${escHtml(v.name)}</span>`).join("");
  if(syncRoom){
    $("roomStatus").innerHTML=`🏠 房號 <b style="font-size:24px;letter-spacing:2px">${syncRoom}</b>・目前 ${list.length} 人在房間<br><span style="font-size:14px;opacity:.9">朋友掃下面 QR Code 或輸入房號就能加入同步玩</span>`;
-   if(list.length>=2){$("players").value=list.map(([,v])=>v.name).join("\n");drawWheel()}
+   if(list.length>=2&&!wheelBusy&&!wheelHold){const names=list.map(([,v])=>v.name).join("\n");if($("players").value!==names){$("players").value=names;drawWheel()}}
  }
 }
 function switchPanel(id){
@@ -671,7 +671,7 @@ function remoteWheel(m){
  if(wheelHold){cancelAnimationFrame(wheelHold.raf);wheelHold=null}
  if(Array.isArray(m.players)&&m.players.length>=2){$("players").value=m.players.join("\n")}
  const p=players();if(p.length<2)return;
- const idx=Math.min(m.idx||0,p.length-1),seg=360/p.length,turns=m.turns||6,dur=m.dur||4000;
+ let idx=m.winner?p.indexOf(m.winner):-1;if(idx<0)idx=Math.min(m.idx||0,p.length-1);const seg=360/p.length,turns=m.turns||6,dur=m.dur||4000;
  wheelBusy=true;drawWheel();
  const desiredMod=((360-(idx*seg+seg/2))-90)%360;
  const curMod=((rotation%360)+360)%360;
@@ -686,7 +686,7 @@ function applyRemote(m){
  if(m.id===syncId)return;
  if(m.kind==="presence"||m.kind==="hello"){
    const old=syncMembers.get(m.id);
-   syncMembers.set(m.id,{name:m.name||"玩家",ts:Date.now(),joined:old?old.joined:Date.now()});
+   syncMembers.set(m.id,{name:m.name||"玩家",ts:Date.now(),joined:(+m.joined>0?+m.joined:(old?old.joined:Date.now()))});
    if(m.kind==="hello"){syncPresence("presence");syncToast(`👋 ${m.name} 加入房間了！`);
      syncSend({game:"bombState",bomb,bLo,bHi})}
    renderMembers();return;
@@ -696,7 +696,7 @@ function applyRemote(m){
  syncSeen.add(m.eid);if(syncSeen.size>300)syncSeen=new Set([...syncSeen].slice(-150));
  // 收到事件也更新對方在線狀態
  const old=syncMembers.get(m.id);
- syncMembers.set(m.id,{name:m.name||"玩家",ts:Date.now(),joined:old?old.joined:Date.now()});renderMembers();
+ syncMembers.set(m.id,{name:m.name||"玩家",ts:Date.now(),joined:(+m.joined>0?+m.joined:(old?old.joined:Date.now()))});renderMembers();
  applyingRemote=true;
  try{
   if(m.game==="wheel")remoteWheel(m);
@@ -734,8 +734,8 @@ function joinRoom(code){
  if(code.length<4){$("roomStatus").textContent="房號至少 4 碼喔！";return}
  if(typeof mqtt==="undefined"){$("roomStatus").textContent="⚠️ 連線元件載入失敗，請重新整理再試（單機仍可玩）";return}
  leaveRoom(true);
- syncRoom=code;syncMembers=new Map();
- syncMembers.set(syncId,{name,ts:Date.now(),joined:Date.now()});
+ syncRoom=code;syncMembers=new Map();syncJoinedAt=Date.now();
+ syncMembers.set(syncId,{name,ts:Date.now(),joined:syncJoinedAt});
  $("roomStatus").textContent="🔄 連線中…房號 "+code;
  $("leaveRoomBtn").style.display="";$("copyRoomBtn").style.display="";
  $("roomQr").style.display="block";makeQr($("roomQr"),roomLink());makeQr($("qrcode"),roomLink());
