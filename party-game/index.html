@@ -47,6 +47,10 @@ label{font-weight:700}
 @keyframes flip{from{transform:rotateY(90deg) scale(.9)}to{transform:rotateY(0) scale(1)}}
 .choiceRow{display:flex;gap:10px;margin-top:14px}.choiceRow button{flex:1;padding:20px 4px;font-size:34px;border:0;border-radius:16px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}
 .choiceRow button:active{background:#ffb300}
+.cube{transition:none;will-change:transform}
+.cubeWrap{will-change:transform}
+.customList{width:100%;min-height:220px;line-height:1.6}
+.countHint{font-size:14px;opacity:.85;margin-top:8px;text-align:center}
 .small{padding:14px;border:0;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;font-size:17px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
 
 </style>
@@ -65,6 +69,7 @@ label{font-weight:700}
 <button class="tab" data-p="cardP">🃏 撲克牌</button>
 <button class="tab" data-p="mostP">🤔 誰最有可能</button>
 <button class="tab" data-p="actP">🎭 比手畫腳</button>
+<button class="tab" data-p="customP">⚙️ 自訂</button>
 </div>
 
 <div class="card">
@@ -147,6 +152,29 @@ label{font-weight:700}
 <div class="result" id="actResult">準備好了嗎？分數 0</div>
 </section>
 
+<section id="customP" class="panel">
+<div class="hint">懲罰和題目都可以自己改！一行一筆，存好只存在你的手機（localStorage），下次打開還在。</div>
+<label>選擇要自訂的清單</label>
+<select id="customCat">
+<option value="tasks">🎡 轉盤懲罰任務</option>
+<option value="truths">💬 真心話題目</option>
+<option value="dares">🔥 大冒險題目</option>
+<option value="kingCmds">👑 國王指令</option>
+<option value="mostQs">🤔 誰最有可能</option>
+<option value="neverQs">🙋 我有你沒有</option>
+<option value="actTopics">🎭 比手畫腳題目</option>
+<option value="cardTasks">🃏 國王牌任務</option>
+</select>
+<div class="countHint" id="customCount"></div>
+<textarea id="customText" class="customList" rows="10" placeholder="一行一筆，自己新增或刪掉不要的"></textarea>
+<label>快速新增一筆</label>
+<input id="customAdd" type="text" placeholder="例如：喝一杯＋唱歌">
+<button class="small" id="customAddBtn">➕ 新增這一筆</button>
+<button class="big" id="customSaveBtn">💾 儲存自訂清單</button>
+<button class="small" id="customResetBtn">↩️ 還原這一類的預設</button>
+<div class="result" id="customResult">改完按儲存，遊戲馬上用新清單！</div>
+</section>
+
 <div class="share">
 <button class="big" id="shareBtn">📲 分享給朋友一起玩</button>
 <div class="hint">朋友掃 QR Code，或複製連結傳 LINE 群組</div>
@@ -162,7 +190,33 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
  t.classList.add('active');$(t.dataset.p).classList.add('active');
 });
-const tasks=["喝一杯 🍺","乾杯！🍻","喝半杯","指定下一位喝","大家一起乾杯 🎉","免喝，安全過關 😎","唱一句歌 🎤","做鬼臉拍照 📸","說一個笑話","跟左邊的人乾杯","跟右邊的人乾杯","真心話大冒險一次"];
+
+// ===== 題庫預設（大幅擴充）+ 自訂清單 localStorage =====
+const DEFAULTS={
+tasks:["喝一杯 🍺","乾杯！🍻","喝半杯","指定下一位喝","大家一起乾杯 🎉","免喝，安全過關 😎","唱一句歌 🎤","做鬼臉拍照 📸","說一個笑話","跟左邊的人乾杯","跟右邊的人乾杯","真心話大冒險一次","喝一口，說一句吉祥話","指定兩個人猜拳，輸的喝","學一種動物叫","跳十秒即興舞","用台語自我介紹","跟對面的人乾杯","喝半杯＋做鬼臉","說一個自己的小秘密","模仿一位朋友","唱生日快樂歌一句","單腳站立二十秒","說繞口令一次","指定一個人跟你一起喝","全場一起喊乾杯三次","免喝，指定別人喝","做十下深蹲","用歌劇腔說話十秒","喝一杯，下一輪你主持"],
+truths:["最近一次笑到肚子痛是什麼事？","你手機裡最捨不得刪的照片是什麼？","說一個你小時候的糗事","你最想去哪個國家旅行？為什麼？","如果中一千萬，你第一件事做什麼？","你最拿手的拿手菜是什麼？","最近追的劇或歌推薦一下","你有什麼別人不知道的小才藝？","最喜歡朋友的哪一點？","說一個你今年最開心的事","你最怕什麼動物？","如果可以跟名人吃一頓飯，你選誰？","你洗澡時會唱什麼歌？","說一個你的夢想","你最喜歡的夜市小吃是什麼？","最近買過最滿意的東西是什麼？","你有什麼奇怪的習慣？","如果明天放假，你想做什麼？","你覺得自己最像哪種動物？","說一句你最常講的口頭禪","你最難忘的一次旅行是哪裡？","小時候最想當什麼職業？","你手機桌布是什麼？為什麼？","說一個你一直想學的技能","你最喜歡哪個季節？","最近一次感動到想哭是什麼事？","你有什麼收藏癖？","如果能回到過去一天，你想去哪天？","你最拿手的遊戲是什麼？","說一個朋友做過讓你超感動的事","你最討厭吃的食物是什麼？","你睡前最後一個動作是什麼？","如果明天不用上班，你會睡到幾點？","你最喜歡自己哪一點？","說一個你最近的小成就","你最想跟誰一起去旅行？","你有什麼超能力最想要？","最近一次熬夜是為什麼？","你最喜歡的電影是哪部？","說一句你想對十年前的自己說的話"],
+dares:["學貓叫三聲 🐱","用台語說一句話","模仿一位朋友的招牌動作","唱副歌一句 🎤","做十下深蹲","用屁股寫自己的名字","學機器人走路十秒","對鏡頭做最帥/最美的表情","說繞口令：四十四隻石獅子","跟左邊的人擊掌十次","跳一段即興舞十秒","用歌劇腔說「我愛你們」","模仿新聞主播播報天氣","單腳站立三十秒","學狗叫並搖尾巴","用英文自我介紹三十秒","做鬼臉讓大家拍照","模仿一位明星說話","倒著念自己的名字","跟大家一起喊「乾杯」三次","學企鵝走路繞一圈","用鼻子哼一首歌讓大家猜","模仿老闆講話十秒","做伏地挺身五下","學猴子抓癢跳來跳去","用慢動作喝一口水","模仿廣告台詞一句","跟右邊的人比愛心拍照","學嬰兒哭聲三秒","用 Rap 介紹自己","閉眼摸猜一個東西","學大象甩鼻子走路","模仿導遊介紹這個房間","跳繩動作三十秒（假裝有繩）","學超人飛翔姿勢拍照","用氣音說一句秘密","模仿貓咪伸懶腰","跟大家一起做波浪舞","學青蛙跳五下","用新聞腔介紹身邊的朋友"],
+kingCmds:["指定一個號碼喝一杯","指定兩個號碼一起乾杯","指定一個號碼唱一句歌","指定一個號碼做鬼臉拍照","指定一個號碼說真心話","指定一個號碼跟國王乾杯","指定兩個號碼猜拳，輸的喝","指定一個號碼學動物叫","指定一個號碼跳十秒舞","全體一起乾杯，國王免喝","指定一個號碼喝半杯","指定一個號碼講一個笑話","指定兩個號碼擊掌十次","指定一個號碼模仿國王","指定一個號碼用台語說話","指定兩個號碼比愛心拍照","指定一個號碼做十下深蹲","指定一個號碼說一個秘密","指定兩個號碼猜拳，贏的免喝","指定一個號碼學機器人","全體站起來乾杯","指定一個號碼唱副歌","指定一個號碼跟左邊乾杯","指定兩個號碼交換座位","指定一個號碼說繞口令","指定一個號碼做鬼臉十秒","指定兩個號碼一起跳舞","指定一個號碼喝一口＋吉祥話","國王指定下一位國王候選人","指定一個號碼模仿新聞主播"],
+mostQs:["誰最有可能遲到？","誰最有可能半夜吃宵夜？","誰最有可能把手機掉進馬桶？","誰最有可能在KTV搶麥克風？","誰最有可能睡過頭錯過飛機？","誰最有可能中樂透？","誰最有可能被自己的笑話笑死？","誰最有可能養十隻貓？","誰最有可能去環遊世界？","誰最有可能忘記朋友生日？","誰最有可能喝醉跳舞？","誰最有可能成為網紅？","誰最有可能在電梯裡放屁裝沒事？","誰最有可能一天喝五杯手搖？","誰最有可能把車鑰匙鎖在車裡？","誰最有可能在會議中睡著？","誰最有可能買東西買到忘記付錢？","誰最有可能把鹽當糖？","誰最有可能迷路還說自己知道路？","誰最有可能一天滑手機十小時？","誰最有可能吃到飽吃到扶牆？","誰最有可能在浴室開演唱會？","誰最有可能忘記自己停車停哪？","誰最有可能被蚊子最愛？","誰最有可能搶到演唱會門票？","誰最有可能熬夜追劇到天亮？","誰最有可能把訊息傳錯群組？","誰最有可能在夜市吃遍每一攤？","誰最有可能學新技能三天就放棄？","誰最有可能拍照永遠閉眼？","誰最有可能在雨天忘記帶傘？","誰最有可能成為老闆？","誰最有可能養植物養到枯掉？","誰最有可能在KTV點老歌？","誰最有可能笑點最低？"],
+neverQs:["我從來沒有熬夜追劇到天亮","我從來沒有在公共場合跌倒","我從來沒有吃過臭豆腐","我從來沒有唱歌唱到燒聲","我從來沒有忘記帶錢包出門","我從來沒有被蚊子叮到睡不著","我從來沒有在電影院睡著","我從來沒有把訊息傳錯人","我從來沒有一天沒滑手機","我從來沒有吃辣吃到哭","我從來沒有迷路超過一小時","我從來沒有在浴室唱歌被鄰居聽到","我從來沒有睡過頭遲到","我從來沒有把鑰匙忘在家裡","我從來沒有吃過榴槤","我從來沒有搭錯車","我從來沒有在電梯裡卡住","我從來沒有忘記朋友生日","我從來沒有一天喝超過三杯咖啡","我從來沒有在海邊被浪打濕全身","我從來沒有騎車淋雨回家","我從來沒有買過後悔的東西","我從來沒有在KTV唱到沒聲音","我從來沒有吃宵夜吃到胃痛","我從來沒有把手機摔裂螢幕","我從來沒有在會議中打瞌睡","我從來沒有迷路用導航還走錯","我從來沒有一口氣吃完一整顆西瓜","我從來沒有在冬天吃冰淇淋","我從來沒有忘記帶傘淋成落湯雞"],
+actTopics:["打籃球","刷牙","騎機車","吃拉麵","跳繩","游泳","彈吉他","釣魚","打麻將","洗頭","開車","唱KTV","打羽毛球","做瑜珈","遛狗","煮火鍋","滑手機","拍照","打噴嚏","跳舞","踢足球","化妝","修理東西","喝珍珠奶茶","玩飛鏢","騎腳踏車","打桌球","睡覺打呼","剪頭髮","釣蝦","打高爾夫","滑雪","衝浪","烤肉","包水餃","打太極","吹頭髮","擦窗戶","遛貓","打保齡球","彈鋼琴","拉小提琴","打鼓","騎馬","划船","爬山","露營搭帳篷","放風箏","打蚊子","吃西瓜"],
+cardTasks:["K 國王：指定一個人喝一杯","Q 皇后：女生免喝，男生乾杯","J 王子：跟左邊的人乾杯","A：全場一起乾杯","紅色牌：自己喝半杯","黑色牌：指定下一位抽牌","數字牌：唸出數字，大家倒數乾杯","J/Q/K：做一個帥氣姿勢拍照","抽到偶數：跟右邊乾杯","抽到奇數：自己喝一口","抽到 7：全場安靜三秒，笑的人喝","抽到 10：指定兩個人猜拳","紅心：跟對面的人乾杯","黑桃：學一種動物叫","梅花：唱一句歌","方塊：說一個笑話","抽到 2：免喝，指定別人","抽到 3：連喝三口","抽到 5：跟五個人擊掌","抽到 8：跳八秒舞","抽到 9：說繞口令","抽到 J：模仿一位朋友","抽到 Q：做鬼臉拍照","抽到 K：國王下一個指令"]
+};
+const LS_KEY="partyCustomV1";
+function loadLists(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return JSON.parse(JSON.stringify(DEFAULTS));
+ const saved=JSON.parse(raw);const out={};for(const k in DEFAULTS)out[k]=(Array.isArray(saved[k])&&saved[k].length)?saved[k]:[...DEFAULTS[k]];return out}
+ catch(e){return JSON.parse(JSON.stringify(DEFAULTS))}}
+let L=loadLists();
+function saveLists(){try{localStorage.setItem(LS_KEY,JSON.stringify(L))}catch(e){}}
+// 真隨機（crypto）+ 洗牌袋避免重複
+function randInt(n){if(n<=1)return 0;const max=Math.floor(4294967296/n)*n;const a=new Uint32Array(1);
+ do{crypto.getRandomValues(a)}while(a[0]>=max);return a[0]%n}
+const bags={};
+function pickFrom(key){const arr=L[key];if(!arr||!arr.length)return "";
+ if(!bags[key]||!bags[key].length){bags[key]=arr.map((_,i)=>i);
+  for(let i=bags[key].length-1;i>0;i--){const j=randInt(i+1);[bags[key][i],bags[key][j]]=[bags[key][j],bags[key][i]]}}
+ return arr[bags[key].pop()]}
+function pick(a){return a[randInt(a.length)]}
 const colors=["#ff4081","#ff9100","#ffd600","#00e676","#00b0ff","#7c4dff","#ff5252","#18ffff"];
 let rotation=0;
 function players(){return $("players").value.split("\n").map(s=>s.trim()).filter(Boolean)}
@@ -180,13 +234,10 @@ $("spinBtn").onclick=()=>{
  const target=360*6+(360-(idx*seg+seg/2))-90;rotation+=target-(rotation%360);
  $("wheel").style.transform=`rotate(${rotation}deg)`;$("spinBtn").disabled=true;
  $("wheelResult").textContent="轉轉轉…";
- setTimeout(()=>{$("wheelResult").innerHTML=`🎉 ${p[idx]}<br>${tasks[Math.floor(Math.random()*tasks.length)]}`;$("spinBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(200)},4100);
+ setTimeout(()=>{$("wheelResult").innerHTML=`🎉 ${p[idx]}<br>${pickFrom("tasks")}`;$("spinBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(200)},4100);
 };
-const truths=["最近一次笑到肚子痛是什麼事？","你手機裡最捨不得刪的照片是什麼？","說一個你小時候的糗事","你最想去哪個國家旅行？為什麼？","如果中一千萬，你第一件事做什麼？","你最拿手的拿手菜是什麼？","最近追的劇或歌推薦一下","你有什麼別人不知道的小才藝？","最喜歡朋友的哪一點？","說一個你今年最開心的事","你最怕什麼動物？","如果可以跟名人吃一頓飯，你選誰？","你洗澡時會唱什麼歌？","說一個你的夢想","你最喜歡的夜市小吃是什麼？","最近買過最滿意的東西是什麼？","你有什麼奇怪的習慣？","如果明天放假，你想做什麼？","你覺得自己最像哪種動物？","說一句你最常講的口頭禪"];
-const dares=["學貓叫三聲 🐱","用台語說一句話","模仿一位朋友的招牌動作","唱副歌一句 🎤","做十下深蹲","用屁股寫自己的名字","學機器人走路十秒","對鏡頭做最帥/最美的表情","說繞口令：四十四隻石獅子","跟左邊的人擊掌十次","跳一段即興舞十秒","用歌劇腔說「我愛你們」","模仿新聞主播播報天氣","單腳站立三十秒","學狗叫並搖尾巴","用英文自我介紹三十秒","做鬼臉讓大家拍照","模仿一位明星說話","倒著念自己的名字","跟大家一起喊「乾杯」三次"];
-function pick(a){return a[Math.floor(Math.random()*a.length)]}
-$("truthBtn").onclick=()=>$("truthResult").textContent="💬 "+pick(truths);
-$("dareBtn").onclick=()=>$("truthResult").textContent="🔥 "+pick(dares);
+$("truthBtn").onclick=()=>$("truthResult").textContent="💬 "+pickFrom("truths");
+$("dareBtn").onclick=()=>$("truthResult").textContent="🔥 "+pickFrom("dares");
 $("randomBtn").onclick=()=>Math.random()<.5?$("truthBtn").click():$("dareBtn").click();
 
 const pipMap={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -199,19 +250,61 @@ function cubeHTML(v){
 }
 function showDice(vals){$("diceRow").innerHTML=vals.map(cubeHTML).join("");diceTurns=vals.map(()=>({x:0,y:0}))}
 showDice([1,3,6]);
+let lastDiceVals=[],diceStreak=0,diceAnim=null;
+function rollVals(n){
+ let vals=Array.from({length:n},()=>1+randInt(6));
+ const sameAsLast=lastDiceVals.length===n&&vals.every((v,i)=>v===lastDiceVals[i]);
+ const allSame=n>=3&&vals.every(v=>v===vals[0]);
+ // 避免連續一模一樣／一直同點：只重擲一次，接近公平又不無聊
+ if(sameAsLast||(allSame&&lastDiceVals.length===n&&lastDiceVals.every(v=>v===lastDiceVals[0]))){
+   vals=Array.from({length:n},()=>1+randInt(6));
+ }
+ if(n===1&&lastDiceVals[0]===vals[0]){diceStreak++;if(diceStreak>=2){let v;do{v=1+randInt(6)}while(v===vals[0]);vals=[v];diceStreak=0}}
+ else diceStreak=0;
+ lastDiceVals=[...vals];return vals;
+}
 $("diceBtn").onclick=()=>{
  const n=+$("diceCount").value;if($("diceRow").children.length!==n)showDice(Array(n).fill(1));
+ if(diceAnim)cancelAnimationFrame(diceAnim);
  $("diceBtn").disabled=true;$("diceResult").textContent="搖搖搖… 🎲";
- const vals=Array.from({length:n},()=>1+Math.floor(Math.random()*6));
- [...$("diceRow").querySelectorAll('.cube')].forEach((cube,i)=>{
-   diceTurns[i].x+=720+Math.floor(Math.random()*3)*360;
-   diceTurns[i].y+=720+Math.floor(Math.random()*3)*360;
+ const vals=rollVals(n);
+ const cubes=[...$("diceRow").querySelectorAll('.cube')];
+ const wraps=[...$("diceRow").querySelectorAll('.cubeWrap')];
+ const start=performance.now();
+ const states=cubes.map((cube,i)=>{
+   const cur=diceTurns[i]||{x:0,y:0};
    const [sx,sy]=settle[vals[i]];
-   cube.style.transform=`rotateX(${diceTurns[i].x+sx-18}deg) rotateY(${diceTurns[i].y+sy+24}deg)`;
+   // 每顆不同圈數/方向/速度，落地時間錯開
+   const dirX=randInt(2)?1:-1,dirY=randInt(2)?1:-1;
+   const turnsX=dirX*(2+randInt(3)),turnsY=dirY*(2+randInt(3));
+   const endX=Math.round((cur.x)/360)*360+turnsX*360+sx-18;
+   const endY=Math.round((cur.y)/360)*360+turnsY*360+sy+24;
+   return {cube,wrap:wraps[i],fromX:cur.x,fromY:cur.y,endX,endY,
+     dur:1250+i*140+randInt(250),delay:i*70,phase:randInt(628)/100,amp:14+randInt(16)};
  });
- setTimeout(()=>{const total=vals.reduce((a,b)=>a+b,0);
-  $("diceResult").innerHTML=`🎲 ${vals.join(' + ')}<br>總點數 ${total} 點！`;
-  $("diceBtn").disabled=false;if(navigator.vibrate)navigator.vibrate(150)},1250);
+ const easeOut=t=>1-Math.pow(1-t,3);
+ const easeBack=t=>{const c=1.2;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
+ function frame(now){
+   let done=true;
+   states.forEach(st=>{
+     let t=(now-start-st.delay)/st.dur;if(t<0)t=0;if(t<1)done=false;if(t>1)t=1;
+     const e=t<0.82?easeOut(t/0.82)*0.96:0.96+ (easeBack((t-0.82)/0.18)-0)*0.04;
+     const x=st.fromX+(st.endX-st.fromX)*Math.min(e,1.02);
+     const y=st.fromY+(st.endY-st.fromY)*Math.min(e,1.02);
+     const bounce=Math.abs(Math.sin(t*Math.PI*3+st.phase))*(1-t)*st.amp;
+     const sway=Math.sin(t*Math.PI*4+st.phase)*(1-t)*10;
+     st.cube.style.transform=`rotateX(${x}deg) rotateY(${y}deg) rotateZ(${sway}deg)`;
+     if(st.wrap)st.wrap.style.transform=`translateY(${-bounce}px)`;
+     if(t>=1){diceTurns[cubes.indexOf(st.cube)]={x:st.endX,y:st.endY};
+       st.cube.style.transform=`rotateX(${st.endX}deg) rotateY(${st.endY}deg)`;
+       if(st.wrap)st.wrap.style.transform='translateY(0)'}
+   });
+   if(!done){diceAnim=requestAnimationFrame(frame)}
+   else{const total=vals.reduce((a,b)=>a+b,0);
+     $("diceResult").innerHTML=`🎲 ${vals.join(' + ')}<br>總點數 ${total} 點！`;
+     $("diceBtn").disabled=false;diceAnim=null;if(navigator.vibrate)navigator.vibrate(150)}
+ }
+ diceAnim=requestAnimationFrame(frame);
 };
 $("lotBtn").onclick=()=>{
  const max=Math.max(2,+$("lotMax").value||20);let t=0;$("lotBtn").disabled=true;
@@ -230,9 +323,8 @@ document.querySelectorAll('[data-rps]').forEach(b=>b.onclick=()=>{
    if(navigator.vibrate)navigator.vibrate(150)}},90);
 });
 // 國王遊戲
-const kingCmds=["指定一個號碼喝一杯","指定兩個號碼一起乾杯","指定一個號碼唱一句歌","指定一個號碼做鬼臉拍照","指定一個號碼說真心話","指定一個號碼跟國王乾杯","指定兩個號碼猜拳，輸的喝","指定一個號碼學動物叫","指定一個號碼跳十秒舞","全體一起乾杯，國王免喝","指定一個號碼喝半杯","指定一個號碼講一個笑話"];
 $("kingBtn").onclick=()=>{const n=Math.max(3,+$("kingCount").value||6);
- $("kingResult").innerHTML=`👑 國王指令：${pick(kingCmds)}<br><span style="font-size:18px">（號碼 1–${n}，抽到國王的人下令）</span>`};
+ $("kingResult").innerHTML=`👑 國王指令：${pickFrom("kingCmds")}<br><span style="font-size:18px">（號碼 1–${n}，抽到國王的人下令）</span>`};
 $("kingNumBtn").onclick=()=>{const n=Math.max(3,+$("kingCount").value||6);
  $("kingResult").innerHTML=Math.random()<1/n?"👑 你是國王！快下指令！":`🎟️ 你的號碼是 ${1+Math.floor(Math.random()*n)} 號，記好別說出來！`};
 // 數字炸彈
@@ -245,14 +337,11 @@ $("bombBtn").onclick=()=>{const g=+$("bombGuess").value;
  if(g<bomb)bLo=g+1;else bHi=g-1;
  $("bombResult").innerHTML=`${g<bomb?'⬆️ 太小了':'⬇️ 太大了'}<br>範圍縮小：${bLo} – ${bHi}，換下一位！`;$("bombGuess").value=""};
 // 誰最有可能 / 我有你沒有
-const mostQs=["誰最有可能遲到？","誰最有可能半夜吃宵夜？","誰最有可能把手機掉進馬桶？","誰最有可能在KTV搶麥克風？","誰最有可能睡過頭錯過飛機？","誰最有可能中樂透？","誰最有可能被自己的笑話笑死？","誰最有可能養十隻貓？","誰最有可能去環遊世界？","誰最有可能忘記朋友生日？","誰最有可能喝醉跳舞？","誰最有可能成為網紅？","誰最有可能在電梯裡放屁裝沒事？","誰最有可能一天喝五杯手搖？","誰最有可能把車鑰匙鎖在車裡？"];
-const neverQs=["我從來沒有熬夜追劇到天亮","我從來沒有在公共場合跌倒","我從來沒有吃過臭豆腐","我從來沒有唱歌唱到燒聲","我從來沒有忘記帶錢包出門","我從來沒有被蚊子叮到睡不著","我從來沒有在電影院睡著","我從來沒有把訊息傳錯人","我從來沒有一天沒滑手機","我從來沒有吃辣吃到哭","我從來沒有迷路超過一小時","我從來沒有在浴室唱歌被鄰居聽到"];
-$("mostBtn").onclick=()=>{$("mostResult").innerHTML=`🤔 ${pick(mostQs)}<br><span style="font-size:18px">3、2、1 一起指！被指最多的人喝</span>`};
-$("neverBtn").onclick=()=>{$("mostResult").innerHTML=`🙋 ${pick(neverQs)}<br><span style="font-size:18px">有做過的人喝！</span>`};
+$("mostBtn").onclick=()=>{$("mostResult").innerHTML=`🤔 ${pickFrom("mostQs")}<br><span style="font-size:18px">3、2、1 一起指！被指最多的人喝</span>`};
+$("neverBtn").onclick=()=>{$("mostResult").innerHTML=`🙋 ${pickFrom("neverQs")}<br><span style="font-size:18px">有做過的人喝！</span>`};
 // 比手畫腳
-const actTopics=["打籃球","刷牙","騎機車","吃拉麵","跳繩","游泳","彈吉他","釣魚","打麻將","洗頭","開車","唱KTV","打羽毛球","做瑜珈","遛狗","煮火鍋","滑手機","拍照","打噴嚏","跳舞","踢足球","化妝","修理東西","喝珍珠奶茶","玩飛鏢","騎腳踏車","打桌球","睡覺打呼","剪頭髮","釣蝦"];
 let actScore=0,actTimer=null;
-function actNext(){clearInterval(actTimer);let sec=60;const topic=pick(actTopics);
+function actNext(){clearInterval(actTimer);let sec=60;const topic=pickFrom("actTopics");
  $("actResult").innerHTML=`🎭 題目：${topic}<br><span style="font-size:18px">⏰ ${sec} 秒｜分數 ${actScore}</span>`;
  actTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(actTimer);$("actResult").innerHTML=`⏰ 時間到！題目是「${topic}」<br>分數 ${actScore}，沒猜對的人喝！`;if(navigator.vibrate)navigator.vibrate(300)}
   else $("actResult").innerHTML=`🎭 題目：${topic}<br><span style="font-size:18px">⏰ ${sec} 秒｜分數 ${actScore}</span>`},1000)}
@@ -269,9 +358,8 @@ $("drawCardBtn").onclick=()=>{const c=drawCard();$("cardRow").innerHTML=cardHTML
  $("cardResult").textContent=`抽到 ${c.suit} ${c.rank}！`+(c.rank==="K"?" 👑 國王牌，指定一個人喝！":c.rank==="A"?" 🌟 最大牌，全場乾杯！":"")};
 $("compareBtn").onclick=()=>{const a=drawCard(),b=drawCard();$("cardRow").innerHTML=cardHTML(a)+cardHTML(b);
  $("cardResult").innerHTML=a.value===b.value?"🤝 一樣大，平手再抽！":`⚔️ ${a.suit}${a.rank} vs ${b.suit}${b.rank}<br>${a.value>b.value?"左邊贏！右邊喝":"右邊贏！左邊喝"}`};
-const cardTasks=["K 國王：指定一個人喝一杯","Q 皇后：女生免喝，男生乾杯","J 王子：跟左邊的人乾杯","A：全場一起乾杯","紅色牌：自己喝半杯","黑色牌：指定下一位抽牌","數字牌：唸出數字，大家倒數乾杯","J/Q/K：做一個帥氣姿勢拍照"];
 $("kingCardBtn").onclick=()=>{const c=drawCard();$("cardRow").innerHTML=cardHTML(c);
- $("cardResult").innerHTML=`${c.suit} ${c.rank}<br>${pick(cardTasks)}`};
+ $("cardResult").innerHTML=`${c.suit} ${c.rank}<br>${pickFrom("cardTasks")}`};
 // 21點
 let bjHand=[],bjOn=false;
 function bjScore(h){let s=h.reduce((a,c)=>a+c.bj,0);let aces=h.filter(c=>c.rank==="A").length;
@@ -287,6 +375,22 @@ $("bjStand").onclick=()=>{if(!bjOn){$("cardResult").textContent="先按「21 點
  bjOn=false;const mine=bjScore(bjHand);let dealer=[drawCard(),drawCard()];
  while(bjScore(dealer)<17)dealer.push(drawCard());const d=bjScore(dealer);
  bjShow(`莊家 ${d} 點（${dealer.map(c=>c.suit+c.rank).join(' ')}）<br>`+(d>21?"🎉 莊家爆了，你贏！":mine>d?"🎉 你贏了！":mine===d?"🤝 平手":"😱 莊家贏，你喝一杯"))};
+
+// ===== 自訂清單 UI =====
+const catNames={tasks:"轉盤懲罰任務",truths:"真心話",dares:"大冒險",kingCmds:"國王指令",mostQs:"誰最有可能",neverQs:"我有你沒有",actTopics:"比手畫腳",cardTasks:"國王牌任務"};
+function refreshCustom(){const k=$("customCat").value;$("customText").value=L[k].join("\n");
+ $("customCount").textContent=`目前 ${L[k].length} 筆（預設 ${DEFAULTS[k].length} 筆）・一行一筆，可新增/刪除`}
+$("customCat").onchange=refreshCustom;refreshCustom();
+$("customAddBtn").onclick=()=>{const v=$("customAdd").value.trim();if(!v)return;
+ $("customText").value=($("customText").value.trim()?$("customText").value.trim()+"\n":"")+v;$("customAdd").value="";
+ $("customResult").textContent="已加到清單，記得按「儲存自訂清單」喔！"};
+$("customSaveBtn").onclick=()=>{const k=$("customCat").value;
+ const items=$("customText").value.split("\n").map(x=>x.trim()).filter(Boolean);
+ if(!items.length){$("customResult").textContent="至少留一筆喔！";return}
+ L[k]=[...new Set(items)];delete bags[k];saveLists();refreshCustom();
+ $("customResult").innerHTML=`✅ 已儲存「${catNames[k]}」共 ${L[k].length} 筆，遊戲馬上用新清單！`};
+$("customResetBtn").onclick=()=>{const k=$("customCat").value;L[k]=[...DEFAULTS[k]];delete bags[k];saveLists();refreshCustom();
+ $("customResult").textContent=`↩️ 已還原「${catNames[k]}」預設 ${DEFAULTS[k].length} 筆`};
 try{new QRCode($("qrcode"),{text:location.href,width:170,height:170})}catch(e){}
 $("shareBtn").onclick=async()=>{
  const data={title:"派對小遊戲",text:"一起來玩派對小遊戲！",url:location.href};
