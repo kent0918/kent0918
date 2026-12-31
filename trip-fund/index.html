@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>旅遊公費記帳</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#fff7e8,#e8f8f5 40%,#fdf3e3);color:#1c2733;padding-bottom:76px}
+header{background:linear-gradient(135deg,#ff8a5c,#ff6b9d 45%,#12b5a5);color:#fff;padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}
+header h1{margin:0;font-size:22px}
+header .sub{opacity:.9;font-size:13px;margin-top:4px}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card{background:rgba(255,255,255,.94);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(255,138,92,.14)}
+.card h2{margin:0 0 12px;font-size:17px}
+label{display:block;font-size:13px;color:#5a6b7a;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #d5dde4;border-radius:10px;font-size:16px;background:#fff}
+button{border:0;border-radius:10px;padding:13px 16px;font-size:16px;cursor:pointer}
+.btn{background:linear-gradient(135deg,#ff8a5c,#ff6b9d);color:#fff;width:100%;font-weight:700}
+.btn2{background:#e8f3f0;color:#0e7c66;width:100%;font-weight:700}
+.btn-sm{padding:7px 12px;font-size:14px;background:#eef2f5;color:#33475b}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 14px;border-radius:999px;background:#eef2f5;font-size:15px;cursor:pointer;border:2px solid transparent;user-select:none}
+.chip.on{background:#12b5a5;color:#fff}
+.big{font-size:30px;font-weight:800}
+.muted{color:#72828f;font-size:13px}
+.member{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eef2f5}
+.member:last-child{border-bottom:0}
+.exp{padding:12px 0;border-bottom:1px solid #eef2f5}
+.exp:last-child{border-bottom:0}
+.exp .t{font-weight:700;font-size:16px}
+.exp .amt{float:right;font-weight:800;font-size:17px}
+.tag{display:inline-block;background:#e8f3f0;color:#0e7c66;border-radius:6px;padding:1px 7px;font-size:12px;margin-right:4px}
+.tag.warn{background:#fdecec;color:#c0392b}
+.tag.fund{background:#fff3d6;color:#9a6b00}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e2e8ee;display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:9}
+nav button{flex:1;background:none;font-size:13px;padding:10px 0 8px;color:#72828f;border-radius:0}
+nav button.on{color:#ff6b9d;font-weight:800}
+nav .ic{display:block;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 4px;text-align:right;border-bottom:1px solid #eef2f5}
+th:first-child,td:first-child{text-align:left}
+.pos{color:#0e7c66;font-weight:700}.neg{color:#c0392b;font-weight:700}
+.transfer{background:#e8f3f0;border-radius:10px;padding:12px;margin:8px 0;font-size:16px}
+#qrcode{display:inline-block;background:#fff;padding:10px;border-radius:12px}
+.center{text-align:center}
+.hidden{display:none}
+.comment{background:#f7f9fa;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}
+footer{text-align:center;color:#93a3b1;font-size:13px;padding:16px}
+#syncDot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f1c40f;margin-right:5px}
+#syncDot.ok{background:#2ecc71}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:11px 18px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:20;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+<h1>🌴 旅遊公費記帳 🥥</h1>
+<div class="sub" id="headSub">海島渡假也要算清楚，公費分攤一目了然 🏖️</div>
+</header>
+<main>
+
+<!-- 入口 -->
+<section id="view-home">
+<div class="card">
+<h2>你的名字</h2>
+<input id="myName" placeholder="例如：肯特" maxlength="12">
+</div>
+<div class="card">
+<h2>建立新團</h2>
+<label>團名</label>
+<input id="tripName" placeholder="例如：泰國曼谷五日遊" maxlength="30">
+<label>主要幣別</label>
+<select id="tripCur"><option value="THB">泰銖 ฿</option><option value="TWD">台幣 NT$</option><option value="JPY">日圓 ¥</option><option value="KRW">韓元 ₩</option><option value="USD">美金 $</option></select>
+<label>每人先繳公費（可之後再改）</label>
+<input id="tripFund" type="number" inputmode="decimal" value="3000">
+<div style="height:12px"></div>
+<button class="btn" onclick="createTrip()">建立並取得房間代碼</button>
+</div>
+<div class="card">
+<h2>加入朋友的團</h2>
+<label>房間代碼（6 碼）</label>
+<input id="joinCode" placeholder="例如：A3K9P2" maxlength="6" style="text-transform:uppercase">
+<div style="height:12px"></div>
+<button class="btn2" onclick="joinTrip()">加入</button>
+<p class="muted">也可以直接掃朋友的 QR Code 進入，不用註冊帳號。</p>
+</div>
+</section>
+
+<!-- 團內 -->
+<section id="view-trip" class="hidden">
+<div class="card center">
+<div class="muted"><span id="syncDot"></span><span id="syncText">連線中…</span></div>
+<div class="muted" style="margin-top:6px">房間代碼</div>
+<div class="big" id="roomCode" style="letter-spacing:3px"></div>
+<div id="qrcode" style="margin:10px 0"></div>
+<div class="muted">朋友掃 QR 或輸入代碼就能加入記帳</div>
+<div class="row" style="margin-top:10px">
+<button class="btn-sm" onclick="copyLink()">複製邀請連結</button>
+<button class="btn-sm" onclick="leaveTrip()">離開這團</button>
+</div>
+</div>
+
+<div id="tab-overview">
+<div class="card">
+<h2>💰 公費總覽</h2>
+<div class="row center">
+<div><div class="muted">已繳入</div><div class="big" id="sumIn" style="font-size:22px">0</div></div>
+<div><div class="muted">公費支出</div><div class="big" id="sumFundExp" style="font-size:22px">0</div></div>
+<div><div class="muted">公費餘額</div><div class="big" id="sumBalance" style="font-size:22px;color:#0e7c66">0</div></div>
+</div>
+</div>
+<div class="card">
+<h2>👥 成員與繳費</h2>
+<div id="memberList"></div>
+<label>新增成員</label>
+<div class="row"><input id="newMember" placeholder="名字" maxlength="12"><button class="btn-sm" style="flex:0 0 84px" onclick="addMember()">新增</button></div>
+</div>
+<div class="card">
+<h2>⚙️ 設定</h2>
+<label>匯率：1 <span class="curName">泰銖</span> = 多少台幣</label>
+<div class="row"><input id="rateInput" type="number" inputmode="decimal" step="0.01"><button class="btn-sm" style="flex:0 0 84px" onclick="saveRate()">儲存</button></div>
+<p class="muted">用台幣記的支出會依此匯率換算成分攤金額。</p>
+</div>
+</div>
+
+<div id="tab-add" class="hidden">
+<div class="card">
+<h2 id="expFormTitle">➕ 記一筆支出</h2>
+<label>項目</label>
+<input id="expTitle" placeholder="例如：晚餐海鮮、計程車、按摩" maxlength="40">
+<label>金額</label>
+<div class="row">
+<input id="expAmt" type="number" inputmode="decimal" placeholder="0" style="flex:2">
+<select id="expCur" style="flex:1"><option value="THB">泰銖 ฿</option><option value="TWD">台幣 NT$</option></select>
+</div>
+<label>分類</label>
+<div class="chips" id="catChips"></div>
+<label>誰先付？</label>
+<div class="chips" id="payerChips"></div>
+<label>誰要分攤？（點選參加的人）</label>
+<div class="row" style="margin-bottom:8px">
+<button class="btn-sm" onclick="splitAll()">全員分攤</button>
+<button class="btn-sm" onclick="splitNone()">清除重選</button>
+</div>
+<div class="chips" id="splitChips"></div>
+<p class="muted" id="splitHint"></p>
+<div style="height:8px"></div>
+<button class="btn" id="expSaveBtn" onclick="saveExpense()">儲存這筆</button>
+<button class="btn2 hidden" id="expCancelBtn" onclick="cancelEdit()" style="margin-top:8px">取消修改</button>
+</div>
+<div class="card">
+<h2>💵 繳公費</h2>
+<label>誰繳</label>
+<div class="chips" id="contribChips"></div>
+<label>金額（<span class="curName">泰銖</span>）</label>
+<input id="contribAmt" type="number" inputmode="decimal" placeholder="3000">
+<div style="height:12px"></div>
+<button class="btn2" onclick="saveContrib()">記錄繳費</button>
+</div>
+</div>
+
+<div id="tab-list" class="hidden">
+<div class="card">
+<h2>🧾 全部明細</h2>
+<div id="expList"></div>
+</div>
+</div>
+
+<div id="tab-settle" class="hidden">
+<div class="card">
+<h2>📊 結算總表（<span class="curName">泰銖</span>）</h2>
+<div style="overflow-x:auto"><table id="settleTable"></table></div>
+<p class="muted">淨額 = 繳入 + 墊付 − 分攤。正數代表應收回，負數代表應補。</p>
+</div>
+<div class="card">
+<h2>🔁 最後怎麼結清</h2>
+<div id="transferList"></div>
+</div>
+</div>
+</section>
+<footer>蔡肯特製作</footer>
+</main>
+
+<nav id="bottomNav" class="hidden">
+<button data-tab="overview" class="on" onclick="showTab('overview')"><span class="ic">🏠</span>總覽</button>
+<button data-tab="add" onclick="showTab('add')"><span class="ic">➕</span>記帳</button>
+<button data-tab="list" onclick="showTab('list')"><span class="ic">🧾</span>明細</button>
+<button data-tab="settle" onclick="showTab('settle')"><span class="ic">📊</span>結算</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const CATS=["餐飲","喝酒","交通","活動","住宿","購物","其他"];
+const CUR={THB:{n:"泰銖",s:"฿"},TWD:{n:"台幣",s:"NT$"},JPY:{n:"日圓",s:"¥"},KRW:{n:"韓元",s:"₩"},USD:{n:"美金",s:"$"}};
+let me=localStorage.getItem("tripfund_name")||"";
+let room=localStorage.getItem("tripfund_room")||"";
+let S=null; // state
+let client=null, editingId=null;
+let selCat="餐飲", selPayer="fund", selSplit=new Set(), selContrib=null;
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function now(){return Date.now()}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function fmt(n){return (Math.round(n*100)/100).toLocaleString("zh-TW",{maximumFractionDigits:2})}
+function cur(){return S?S.currency:"THB"}
+function toBase(amount,currency){ // convert to trip currency
+  if(currency===cur())return amount;
+  if(currency==="TWD")return amount/(S.rate||1);
+  return amount; // other currencies treated as base
+}
+function memberName(id){const m=S.members.find(m=>m.id===id);return m?m.name:"?"}
+function timeStr(ts){const d=new Date(ts);return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+
+// ---------- state / sync ----------
+function blankState(name,currency,fund){
+  return {v:1,name,currency,rate:currency==="THB"?0.95:1,fundPerPerson:fund,metaTs:now(),
+    members:[],contributions:[],expenses:[]};
+}
+function saveLocal(){if(room&&S)localStorage.setItem("tripfund_state_"+room,JSON.stringify(S))}
+function publish(){
+  saveLocal();render();
+  if(client&&client.connected){
+    client.publish("kenttrip/v1/"+room,JSON.stringify(S),{qos:0,retain:true});
+  }
+}
+function merge(remote){
+  if(!S){S=remote;saveLocal();render();return}
+  let changed=false;
+  if(remote.metaTs>S.metaTs){S.name=remote.name;S.currency=remote.currency;S.rate=remote.rate;S.fundPerPerson=remote.fundPerPerson;S.metaTs=remote.metaTs;changed=true}
+  const mergeList=(key)=>{
+    const map=new Map(S[key].map(x=>[x.id,x]));
+    for(const r of remote[key]||[]){
+      const l=map.get(r.id);
+      if(!l){map.set(r.id,r);changed=true}
+      else if((r.updatedAt||r.ts)>(l.updatedAt||l.ts)){
+        // union comments
+        if(key==="expenses"){
+          const cs=new Map((l.comments||[]).map(c=>[c.id,c]));
+          for(const c of r.comments||[])if(!cs.has(c.id))cs.set(c.id,c);
+          r.comments=[...cs.values()].sort((a,b)=>a.ts-b.ts);
+        }
+        map.set(r.id,r);changed=true;
+      }else if(key==="expenses"){
+        const cs=new Map((l.comments||[]).map(c=>[c.id,c]));
+        let cChanged=false;
+        for(const c of r.comments||[])if(!cs.has(c.id)){cs.set(c.id,c);cChanged=true}
+        if(cChanged){l.comments=[...cs.values()].sort((a,b)=>a.ts-b.ts);changed=true}
+      }
+    }
+    S[key]=[...map.values()];
+  };
+  mergeList("members");mergeList("contributions");mergeList("expenses");
+  if(changed){saveLocal();render();
+    // republish merged so retained copy is complete
+    if(client&&client.connected)client.publish("kenttrip/v1/"+room,JSON.stringify(S),{qos:0,retain:true});
+  }
+}
+function connect(){
+  if(client)try{client.end(true)}catch(e){}
+  client=mqtt.connect("wss://broker.emqx.io:8084/mqtt",{connectTimeout:8000,reconnectPeriod:2500,keepalive:30,clientId:"kenttrip_"+uid()});
+  client.on("connect",()=>{
+    $("syncDot").className="ok";$("syncText").textContent="已同步，大家看到同一本帳";
+    client.subscribe("kenttrip/v1/"+room,{qos:0});
+    if(S)client.publish("kenttrip/v1/"+room,JSON.stringify(S),{qos:0,retain:true});
+  });
+  client.on("message",(topic,payload)=>{
+    try{const remote=JSON.parse(payload.toString());if(remote&&remote.v)merge(remote)}catch(e){}
+  });
+  client.on("close",()=>{$("syncDot").className="";$("syncText").textContent="連線中斷，自動重連中…（可先記帳）"});
+  client.on("error",()=>{});
+}
+
+// ---------- entry ----------
+function requireName(){
+  me=$("myName").value.trim();
+  if(!me){toast("先填你的名字");$("myName").focus();return false}
+  localStorage.setItem("tripfund_name",me);return true;
+}
+function makeCode(){const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+function createTrip(){
+  if(!requireName())return;
+  room=makeCode();
+  S=blankState($("tripName").value.trim()||"旅遊公費",$("tripCur").value,parseFloat($("tripFund").value)||0);
+  const myId=uid();
+  S.members.push({id:myId,name:me,ts:now(),updatedAt:now()});
+  localStorage.setItem("tripfund_room",room);
+  enterTrip();
+  toast("團建好了，分享代碼給朋友");
+}
+function joinTrip(code){
+  if(!requireName())return;
+  room=(code||$("joinCode").value).trim().toUpperCase();
+  if(room.length!==6){toast("代碼是 6 碼");return}
+  const saved=localStorage.getItem("tripfund_state_"+room);
+  S=saved?JSON.parse(saved):null;
+  localStorage.setItem("tripfund_room",room);
+  enterTrip();
+  // after sync arrives, ensure I'm a member
+  setTimeout(ensureMe,3500);
+}
+function ensureMe(){
+  if(!S)return;
+  if(!S.members.some(m=>m.name===me)){
+    S.members.push({id:uid(),name:me,ts:now(),updatedAt:now()});
+    publish();toast("已加入成員："+me);
+  }
+}
+function enterTrip(){
+  $("view-home").classList.add("hidden");
+  $("view-trip").classList.remove("hidden");
+  $("bottomNav").classList.remove("hidden");
+  $("roomCode").textContent=room;
+  const link=location.origin+location.pathname+"?room="+room;
+  $("qrcode").innerHTML="";
+  try{new QRCode($("qrcode"),{text:link,width:170,height:170})}catch(e){}
+  history.replaceState(null,"","?room="+room);
+  connect();render();
+  if(S)ensureMe();
+}
+function leaveTrip(){
+  if(!confirm("離開這團？帳本還在雲端，輸入代碼可再加入。"))return;
+  localStorage.removeItem("tripfund_room");room="";S=null;
+  if(client)try{client.end(true)}catch(e){}
+  location.href=location.pathname;
+}
+function copyLink(){
+  const link=location.origin+location.pathname+"?room="+room;
+  if(navigator.share){navigator.share({title:S?S.name:"旅遊公費",text:"加入旅遊公費記帳，代碼 "+room,url:link}).catch(()=>{})}
+  else navigator.clipboard.writeText(link).then(()=>toast("連結已複製"));
+}
+
+// ---------- tabs ----------
+function showTab(t){
+  for(const x of["overview","add","list","settle"])$("tab-"+x).classList.toggle("hidden",x!==t);
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  window.scrollTo(0,0);
+}
+
+// ---------- actions ----------
+function addMember(){
+  const n=$("newMember").value.trim();if(!n)return;
+  if(S.members.some(m=>m.name===n)){toast("已有這位成員");return}
+  S.members.push({id:uid(),name:n,ts:now(),updatedAt:now()});
+  $("newMember").value="";publish();toast("已新增 "+n);
+}
+function saveRate(){
+  const r=parseFloat($("rateInput").value);
+  if(!(r>0)){toast("匯率要大於 0");return}
+  S.rate=r;S.metaTs=now();publish();toast("匯率已更新");
+}
+function saveContrib(){
+  const amt=parseFloat($("contribAmt").value);
+  if(!selContrib){toast("選誰繳的");return}
+  if(!(amt>0)){toast("填金額");return}
+  S.contributions.push({id:uid(),memberId:selContrib,amount:amt,by:me,ts:now(),updatedAt:now()});
+  $("contribAmt").value="";publish();toast(memberName(selContrib)+" 繳入 "+fmt(amt));
+  showTab("overview");
+}
+function splitAll(){selSplit=new Set(S.members.map(m=>m.id));renderChips()}
+function splitNone(){selSplit=new Set();renderChips()}
+function saveExpense(){
+  const title=$("expTitle").value.trim();
+  const amt=parseFloat($("expAmt").value);
+  if(!title){toast("填項目");return}
+  if(!(amt>0)){toast("填金額");return}
+  if(selSplit.size===0){toast("選要分攤的人");return}
+  const data={title,amount:amt,currency:$("expCur").value,category:selCat,payer:selPayer,split:[...selSplit]};
+  if(editingId){
+    const e=S.expenses.find(x=>x.id===editingId);
+    if(e){
+      e.history=e.history||[];
+      e.history.push({by:me,ts:now(),note:"修改前："+e.title+" "+fmt(e.amount)+" "+e.currency});
+      Object.assign(e,data,{updatedAt:now()});
+    }
+    toast("已修改");
+  }else{
+    S.expenses.push({id:uid(),...data,by:me,ts:now(),updatedAt:now(),disputed:false,comments:[],history:[]});
+    toast("記好了");
+  }
+  cancelEdit();publish();showTab("list");
+}
+function editExpense(id){
+  const e=S.expenses.find(x=>x.id===id);if(!e)return;
+  editingId=id;
+  $("expFormTitle").textContent="✏️ 修改支出";
+  $("expTitle").value=e.title;$("expAmt").value=e.amount;$("expCur").value=e.currency;
+  selCat=e.category;selPayer=e.payer;selSplit=new Set(e.split);
+  $("expSaveBtn").textContent="儲存修改";
+  $("expCancelBtn").classList.remove("hidden");
+  renderChips();showTab("add");
+}
+function cancelEdit(){
+  editingId=null;
+  $("expFormTitle").textContent="➕ 記一筆支出";
+  $("expTitle").value="";$("expAmt").value="";
+  $("expSaveBtn").textContent="儲存這筆";
+  $("expCancelBtn").classList.add("hidden");
+}
+function deleteExpense(id){
+  const e=S.expenses.find(x=>x.id===id);if(!e)return;
+  if(!confirm("刪除「"+e.title+"」？"))return;
+  e.deleted=true;e.updatedAt=now();
+  e.history=e.history||[];e.history.push({by:me,ts:now(),note:"刪除這筆"});
+  publish();toast("已刪除");
+}
+function toggleDispute(id){
+  const e=S.expenses.find(x=>x.id===id);if(!e)return;
+  e.disputed=!e.disputed;e.updatedAt=now();publish();
+}
+function addComment(id){
+  const inp=$("cmt-"+id);const text=inp.value.trim();if(!text)return;
+  const e=S.expenses.find(x=>x.id===id);if(!e)return;
+  e.comments=e.comments||[];
+  e.comments.push({id:uid(),by:me,text,ts:now()});
+  e.updatedAt=now();publish();
+}
+
+// ---------- calc ----------
+function calc(){
+  const per={};
+  for(const m of S.members)per[m.id]={contrib:0,advance:0,share:0};
+  let fundIn=0,fundExp=0;
+  for(const c of S.contributions){if(per[c.memberId])per[c.memberId].contrib+=c.amount;fundIn+=c.amount}
+  for(const e of S.expenses){
+    if(e.deleted)continue;
+    const base=toBase(e.amount,e.currency);
+    if(e.payer==="fund")fundExp+=base;
+    else if(per[e.payer])per[e.payer].advance+=base;
+    const share=base/Math.max(1,e.split.length);
+    for(const id of e.split)if(per[id])per[id].share+=share;
+  }
+  const balance=fundIn-fundExp;
+  for(const id in per)per[id].net=per[id].contrib+per[id].advance-per[id].share;
+  // refund leftover pro-rata by contribution, then settle rest with min transfers
+  const adj={};
+  for(const id in per){
+    const refund=fundIn>0?balance*(per[id].contrib/fundIn):0;
+    adj[id]=per[id].net-refund;
+    per[id].refund=refund;
+  }
+  const debtors=[],creditors=[];
+  for(const id in adj){
+    if(adj[id]<-0.5)debtors.push({id,amt:-adj[id]});
+    else if(adj[id]>0.5)creditors.push({id,amt:adj[id]});
+  }
+  debtors.sort((a,b)=>b.amt-a.amt);creditors.sort((a,b)=>b.amt-a.amt);
+  const transfers=[];let i=0,j=0;
+  while(i<debtors.length&&j<creditors.length){
+    const pay=Math.min(debtors[i].amt,creditors[j].amt);
+    if(pay>0.5)transfers.push({from:debtors[i].id,to:creditors[j].id,amt:pay});
+    debtors[i].amt-=pay;creditors[j].amt-=pay;
+    if(debtors[i].amt<0.5)i++;if(creditors[j].amt<0.5)j++;
+  }
+  return{per,fundIn,fundExp,balance,transfers};
+}
+
+// ---------- render ----------
+function chipHtml(label,on,onclick){return `<span class="chip ${on?"on":""}" onclick="${onclick}">${esc(label)}</span>`}
+function renderChips(){
+  if(!S)return;
+  $("catChips").innerHTML=CATS.map(c=>chipHtml(c,selCat===c,`selCat='${c}';renderChips()`)).join("");
+  $("payerChips").innerHTML=chipHtml("💰 公費付",selPayer==="fund","selPayer='fund';renderChips()")
+    +S.members.map(m=>chipHtml(m.name+" 墊付",selPayer===m.id,`selPayer='${m.id}';renderChips()`)).join("");
+  $("splitChips").innerHTML=S.members.map(m=>chipHtml((selSplit.has(m.id)?"✓ ":"")+m.name,selSplit.has(m.id),
+    `selSplit.has('${m.id}')?selSplit.delete('${m.id}'):selSplit.add('${m.id}');renderChips()`)).join("");
+  const amt=parseFloat($("expAmt").value)||0;
+  $("splitHint").textContent=selSplit.size?`共 ${selSplit.size} 人分攤${amt?"，每人約 "+fmt(toBase(amt,$("expCur").value)/selSplit.size)+" "+CUR[cur()].s:""}`:"還沒選分攤的人";
+  if(!selContrib&&S.members.length)selContrib=(S.members.find(m=>m.name===me)||S.members[0]).id;
+  $("contribChips").innerHTML=S.members.map(m=>chipHtml(m.name,selContrib===m.id,`selContrib='${m.id}';renderChips()`)).join("");
+}
+function render(){
+  if(!S){$("headSub").textContent="加入房間 "+room+"，等待同步帳本…";return}
+  $("headSub").textContent=S.name+"｜我是 "+me;
+  document.querySelectorAll(".curName").forEach(e=>e.textContent=CUR[cur()].n);
+  if(document.activeElement!==$("rateInput"))$("rateInput").value=S.rate;
+  const c=calc(),sym=CUR[cur()].s;
+  $("sumIn").textContent=sym+fmt(c.fundIn);
+  $("sumFundExp").textContent=sym+fmt(c.fundExp);
+  $("sumBalance").textContent=sym+fmt(c.balance);
+  $("sumBalance").style.color=c.balance<0?"#c0392b":"#0e7c66";
+  $("memberList").innerHTML=S.members.map(m=>{
+    const p=c.per[m.id];
+    const lack=S.fundPerPerson>0&&p.contrib<S.fundPerPerson;
+    return `<div class="member"><div><b>${esc(m.name)}</b>${m.name===me?' <span class="tag">我</span>':""}
+      <div class="muted">已繳 ${sym}${fmt(p.contrib)}${S.fundPerPerson?" / 應繳 "+sym+fmt(S.fundPerPerson):""}${lack?' <span class="tag warn">還差 '+sym+fmt(S.fundPerPerson-p.contrib)+"</span>":""}</div></div>
+      <button class="btn-sm" onclick="selContrib='${m.id}';renderChips();showTab('add')">繳費</button></div>`;
+  }).join("")||'<p class="muted">還沒有成員</p>';
+  // list
+  const exps=[...S.expenses].filter(e=>!e.deleted).sort((a,b)=>b.ts-a.ts);
+  const contribs=[...S.contributions].sort((a,b)=>b.ts-a.ts);
+  let html=exps.map(e=>{
+    const base=toBase(e.amount,e.currency);
+    return `<div class="exp">
+      <span class="amt">${CUR[e.currency].s}${fmt(e.amount)}</span>
+      <div class="t">${esc(e.title)} ${e.disputed?'<span class="tag warn">⚠️ 有疑問</span>':""}</div>
+      <div style="margin:4px 0"><span class="tag">${esc(e.category)}</span>
+      ${e.payer==="fund"?'<span class="tag fund">公費付</span>':'<span class="tag">'+esc(memberName(e.payer))+" 墊付</span>"}
+      <span class="muted">${e.split.length===S.members.length?"全員分攤":e.split.map(memberName).map(esc).join("、")+" 分攤"}，每人 ${sym}${fmt(base/e.split.length)}</span></div>
+      <div class="muted">${esc(e.by)} 記錄・${timeStr(e.ts)}${e.currency!==cur()?"・換算 "+sym+fmt(base):""}</div>
+      ${(e.history||[]).map(h=>`<div class="muted">✏️ ${esc(h.by)} ${timeStr(h.ts)}：${esc(h.note)}</div>`).join("")}
+      ${(e.comments||[]).map(cm=>`<div class="comment"><b>${esc(cm.by)}</b>：${esc(cm.text)} <span class="muted">${timeStr(cm.ts)}</span></div>`).join("")}
+      <div class="row" style="margin-top:8px">
+        <input id="cmt-${e.id}" placeholder="留言討論…" style="flex:2;padding:9px">
+        <button class="btn-sm" onclick="addComment('${e.id}')">留言</button>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button class="btn-sm" onclick="toggleDispute('${e.id}')">${e.disputed?"解除疑問":"⚠️ 有疑問"}</button>
+        <button class="btn-sm" onclick="editExpense('${e.id}')">修改</button>
+        <button class="btn-sm" onclick="deleteExpense('${e.id}')">刪除</button>
+      </div></div>`;
+  }).join("");
+  if(contribs.length)html+='<h3 style="margin:16px 0 4px">繳費紀錄</h3>'+contribs.map(x=>
+    `<div class="exp"><span class="amt" style="color:#0e7c66">+${sym}${fmt(x.amount)}</span>
+     <div class="t">${esc(memberName(x.memberId))} 繳公費</div>
+     <div class="muted">${esc(x.by)} 記錄・${timeStr(x.ts)}</div></div>`).join("");
+  $("expList").innerHTML=html||'<p class="muted">還沒有紀錄，去「記帳」新增第一筆。</p>';
+  // settle
+  $("settleTable").innerHTML=`<tr><th>成員</th><th>繳入</th><th>墊付</th><th>分攤</th><th>淨額</th></tr>`
+    +S.members.map(m=>{const p=c.per[m.id];
+      return `<tr><td><b>${esc(m.name)}</b></td><td>${fmt(p.contrib)}</td><td>${fmt(p.advance)}</td><td>${fmt(p.share)}</td>
+      <td class="${p.net>=0?"pos":"neg"}">${p.net>=0?"+":""}${fmt(p.net)}</td></tr>`}).join("");
+  let th="";
+  if(Math.abs(c.balance)>0.5&&c.fundIn>0){
+    th+=`<p>公費${c.balance>0?"還剩":"超支"} <b>${sym}${fmt(Math.abs(c.balance))}</b>${c.balance>0?"，先依繳入比例退回：":"，依繳入比例補上："}</p>`
+      +S.members.filter(m=>c.per[m.id].contrib>0).map(m=>
+        `<div class="transfer">${esc(m.name)} ${c.balance>0?"退回":"補繳"} <b>${sym}${fmt(Math.abs(c.per[m.id].refund))}</b></div>`).join("");
+  }
+  if(c.transfers.length){
+    th+=`<p style="margin-top:14px">個人墊款結清（轉帳次數最少）：</p>`
+      +c.transfers.map(t=>`<div class="transfer"><b>${esc(memberName(t.from))}</b> 給 <b>${esc(memberName(t.to))}</b>　<b>${sym}${fmt(t.amt)}</b></div>`).join("");
+  }
+  if(!th)th='<p class="muted">目前不用結算，大家剛好打平 🎉</p>';
+  else if(!c.transfers.length)th+='<p class="muted">退回公費後就全部打平，不用再互相轉帳。</p>';
+  $("transferList").innerHTML=th;
+  renderChips();
+}
+$("expAmt").addEventListener("input",renderChips);
+
+// ---------- init ----------
+$("myName").value=me;
+const urlRoom=new URLSearchParams(location.search).get("room");
+if(urlRoom)$("joinCode").value=urlRoom.toUpperCase();
+if(room&&me){
+  const saved=localStorage.getItem("tripfund_state_"+room);
+  S=saved?JSON.parse(saved):null;
+  enterTrip();
+}else if(urlRoom&&me){
+  joinTrip(urlRoom);
+}
+</script>
+</body>
+</html>
